@@ -22,13 +22,13 @@ import {
   combineLatest,
   defer,
   distinctUntilChanged,
-  EMPTY,
   filter,
   firstValueFrom,
   from,
   map,
   Observable,
   of,
+  retry,
   shareReplay,
   startWith,
   switchMap,
@@ -43,6 +43,9 @@ import log from "./log"
 import { getDetectedTokensIds$ } from "./modules/shared/detectedTokens"
 import { Address, deriveMiniMetadataId, getBalanceId, IBalance, MiniMetadata } from "./types"
 import { TokensWithAddresses } from "./types/IBalanceModule"
+
+// max delay before resubscribing to balances after a failure
+const MAX_RETRY_DELAY = 30_000
 
 type BalancesStatus = "initialising" | "live"
 
@@ -266,7 +269,15 @@ export class BalancesProvider {
               miniMetadata: miniMetadata as AnyMiniMetadata,
             }),
           ),
-          catchError(() => EMPTY), // don't emit, let provider mark balances stale
+          // Don't emit on error, let provider mark balances stale. But always resubscribe: completing here
+          // would freeze these balances on their last known value until the service worker restarts.
+          retry({
+            resetOnSuccess: true,
+            delay: (err, retryCount) => {
+              log.warn("[balances] subscription failed, retrying...", mod.type, networkId, err)
+              return timer(Math.min(1_000 * 2 ** (retryCount - 1), MAX_RETRY_DELAY))
+            },
+          }),
           tap((results) => {
             if (results.dynamicTokens?.length) {
               // register missing tokens in the chaindata provider

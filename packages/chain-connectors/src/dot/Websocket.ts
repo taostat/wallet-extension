@@ -573,6 +573,10 @@ export class Websocket implements ProviderInterface {
           await this.subscribe(type, method, params, callback)
         } catch (error) {
           log.error(error)
+          // socket dropped again before the subscription was restored: try again on next connection
+          if (!this.#isConnected) this.#subscriptions[id] = subscriptions[id]
+          // rpc refused the subscription: let the subscriber know that it won't get any more updates
+          else callback(error as Error, undefined)
         }
       }),
     ).catch(log.error)
