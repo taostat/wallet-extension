@@ -1,4 +1,4 @@
-FROM node:24.8.0
+FROM node:24.22.1
 RUN npm install -g corepack@latest && corepack enable
 
 WORKDIR /wallet
