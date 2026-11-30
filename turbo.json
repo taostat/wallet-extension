@@ -1,5 +1,6 @@
 {
   "$schema": "https://turborepo.org/schema.json",
+  "globalDependencies": ["apps/extension/.env"],
   "globalEnv": [
     "CROSS_CHAIN_SELL",
     "EVM_LOGPROXY",
