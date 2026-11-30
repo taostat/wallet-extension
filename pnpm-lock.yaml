@@ -171,6 +171,9 @@ importers:
       lint-staged:
         specifier: ^15.2.10
         version: 15.2.10
+      node:
+        specifier: runtime:24.8.0
+        version: runtime:24.8.0
       prettier:
         specifier: ^3.3.3
         version: 3.3.3
@@ -9091,6 +9094,116 @@ packages:
 
   node-releases@2.0.19:
     resolution: {integrity: sha512-xxOWJsBKtzAq7DY0J+DTzuz58K8e7sJbdgwkbMWQe8UYB6ekmsQ45q0M/tJDsGaZmbC+l7n57UV8Hl5tHxO9uw==}
+
+  node@runtime:24.8.0:
+    resolution:
+      type: variations
+      variants:
+        - resolution:
+            archive: tarball
+            bin:
+              node: bin/node
+            integrity: sha256-ViWzv/qbOYEdyD4U9AraL4/mk96TrZt189ZSZ50MqCM=
+            type: binary
+            url: https://nodejs.org/download/release/v24.8.0/node-v24.8.0-aix-ppc64.tar.gz
+          targets:
+            - cpu: ppc64
+              os: aix
+        - resolution:
+            archive: tarball
+            bin:
+              node: bin/node
+            integrity: sha256-2BGRoYZnYOuRjKqXbAIwNrwfx0BeoxsUiQUhFSIEV2c=
+            type: binary
+            url: https://nodejs.org/download/release/v24.8.0/node-v24.8.0-darwin-arm64.tar.gz
+          targets:
+            - cpu: arm64
+              os: darwin
+        - resolution:
+            archive: tarball
+            bin:
+              node: bin/node
+            integrity: sha256-b9hJa1m6qPhqJOPrAzCLdjCRcW/8a24QlNGl5Wlt1t0=
+            type: binary
+            url: https://nodejs.org/download/release/v24.8.0/node-v24.8.0-darwin-x64.tar.gz
+          targets:
+            - cpu: x64
+              os: darwin
+        - resolution:
+            archive: tarball
+            bin:
+              node: bin/node
+            integrity: sha256-XrFrFK9aX0lO1UdwgiFE6EfHRP5ZD43wk61JJ8891/0=
+            type: binary
+            url: https://nodejs.org/download/release/v24.8.0/node-v24.8.0-linux-arm64.tar.gz
+          targets:
+            - cpu: arm64
+              os: linux
+        - resolution:
+            archive: tarball
+            bin:
+              node: bin/node
+            integrity: sha256-IKCFbnsVKl6DtP1v49UJqlS3XWFwzYkGbDQdVvbF3nY=
+            type: binary
+            url: https://nodejs.org/download/release/v24.8.0/node-v24.8.0-linux-ppc64le.tar.gz
+          targets:
+            - cpu: ppc64le
+              os: linux
+        - resolution:
+            archive: tarball
+            bin:
+              node: bin/node
+            integrity: sha256-cI1O36/KIhj6mODouMINwUgzTy+IL86hI3xlNuhYbQY=
+            type: binary
+            url: https://nodejs.org/download/release/v24.8.0/node-v24.8.0-linux-s390x.tar.gz
+          targets:
+            - cpu: s390x
+              os: linux
+        - resolution:
+            archive: tarball
+            bin:
+              node: bin/node
+            integrity: sha256-2vaEBLR4tMNhZmZYDQJQCiQUjA9Dnk0BNNZc5w6Q5lU=
+            type: binary
+            url: https://nodejs.org/download/release/v24.8.0/node-v24.8.0-linux-x64.tar.gz
+          targets:
+            - cpu: x64
+              os: linux
+        - resolution:
+            archive: zip
+            bin:
+              node: node.exe
+            integrity: sha256-2mO6FGxFXrdLf1xuj0U1XQGxTZu6tAVL3yUPxOn10Ag=
+            prefix: node-v24.8.0-win-arm64
+            type: binary
+            url: https://nodejs.org/download/release/v24.8.0/node-v24.8.0-win-arm64.zip
+          targets:
+            - cpu: arm64
+              os: win32
+        - resolution:
+            archive: zip
+            bin:
+              node: node.exe
+            integrity: sha256-lw7MEhoW9UYXS2qHAhXKTMDeM/imFrQsFsjALmawfQU=
+            prefix: node-v24.8.0-win-x64
+            type: binary
+            url: https://nodejs.org/download/release/v24.8.0/node-v24.8.0-win-x64.zip
+          targets:
+            - cpu: x64
+              os: win32
+        - resolution:
+            archive: tarball
+            bin:
+              node: bin/node
+            integrity: sha256-hfDS4HprtpbJ68a2x5H0efBwL2r+CHiTi4pHbX5UXDs=
+            type: binary
+            url: https://unofficial-builds.nodejs.org/download/release/v24.8.0/node-v24.8.0-linux-x64-musl.tar.gz
+          targets:
+            - cpu: x64
+              os: linux
+              libc: musl
+    version: 24.8.0
+    hasBin: true
 
   normalize-package-data@2.5.0:
     resolution: {integrity: sha512-/5CMN3T0R4XTj4DcGaexo+roZSdSFW/0AOOTROrjxzCG1wrWXEsGbRKevjlIL+ZDE4sZlJr5ED4YW0yqmkK+eA==}
@@ -21656,6 +21769,8 @@ snapshots:
     optional: true
 
   node-releases@2.0.19: {}
+
+  node@runtime:24.8.0: {}
 
   normalize-package-data@2.5.0:
     dependencies:
