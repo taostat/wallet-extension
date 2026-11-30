@@ -4,7 +4,12 @@ import { isNotNil } from "@taostats-wallet/util"
 import { toPairs } from "lodash-es"
 import { Observable, of } from "rxjs"
 
+import log from "../../log"
 import { QueryStorageChange, QueryStorageResult } from "./types"
+
+// 1 block
+const POLL_INTERVAL = 12_000
+const MIN_POLL_DELAY_AFTER_PUSH = 6_000
 
 export type MaybeStateKey = `0x${string}` | null
 
@@ -48,7 +53,59 @@ export const getRpcQueryPack$ = <T>(
   return new Observable<T[]>((subscriber) => {
     // first subscription callback includes results for all state keys, but further callbacks will only include the ones that changed
     // => we need to keep all results in memory and update them after each callback, so we can emit the full result set each time
-    const changesCache: Record<`0x${string}`, `0x${string}`> = {}
+    const changesCache: Record<`0x${string}`, MaybeStateKey> = {}
+    let hasEmitted = false
+    let lastPushAt = 0
+
+    const applyChanges = ({ block, changes }: NonNullable<QueryStorageResultContent>) => {
+      for (const [stateKey, encodedResult] of changes) changesCache[stateKey] = encodedResult
+
+      hasEmitted = true
+
+      // regenerate the full changes array, decode and emit results for all queries
+      subscriber.next(
+        decodeRpcQueryPack(queries, {
+          block,
+          changes: toPairs(changesCache) as QueryStorageChange[],
+        }),
+      )
+    }
+
+    // A storage subscription only emits when a value changes, so a dead one (dropped by the RPC, lost on a
+    // reconnect...) can't be told apart from a quiet one. Poll to make sure we don't get stuck on an old value.
+    const poll = async () => {
+      // just received an update, and the node answering the poll could be slightly behind
+      if (Date.now() - lastPushAt < MIN_POLL_DELAY_AFTER_PUSH) return
+
+      const pollStartedAt = Date.now()
+      try {
+        const [result] = await connector.send<QueryStorageResult>(
+          networkId,
+          "state_queryStorageAt",
+          [allStateKeys],
+        )
+
+        if (subscriber.closed || !result) return
+        // an update was pushed while polling, it is more recent
+        if (lastPushAt >= pollStartedAt) return
+
+        const hasChanges = result.changes.some(
+          ([stateKey, value]) => (changesCache[stateKey] ?? null) !== (value ?? null),
+        )
+        if (!hasEmitted || hasChanges) applyChanges(result)
+      } catch (cause) {
+        log.warn(`Failed to poll storage on ${networkId}`, { cause })
+      }
+    }
+
+    let pollTimeout: ReturnType<typeof setTimeout>
+    const schedulePoll = () => {
+      pollTimeout = setTimeout(async () => {
+        await poll()
+        if (!subscriber.closed) schedulePoll()
+      }, POLL_INTERVAL)
+    }
+    schedulePoll()
 
     const promUnsub = connector.subscribe(
       networkId,
@@ -58,22 +115,22 @@ export const getRpcQueryPack$ = <T>(
       (error, result: QueryStorageResultContent) => {
         if (error) subscriber.error(error)
         else if (result) {
-          // update the cache
-          for (const [stateKey, encodedResult] of result.changes)
-            changesCache[stateKey] = encodedResult
-
-          // regenerate the full changes array
-          const changes = toPairs(changesCache) as QueryStorageChange[]
-
-          // decode and emit results for all queries
-          subscriber.next(decodeRpcQueryPack(queries, { block: result.block, changes }))
+          lastPushAt = Date.now()
+          applyChanges(result)
         }
       },
       timeout,
     )
 
+    // rejects if the chain has no RPC available
+    promUnsub.catch((error) => subscriber.error(error))
+
     return () => {
-      promUnsub.then((unsub) => unsub("state_unsubscribeStorage"))
+      clearTimeout(pollTimeout)
+      promUnsub.then(
+        (unsub) => unsub("state_unsubscribeStorage"),
+        () => {}, // never subscribed
+      )
     }
   })
 }
