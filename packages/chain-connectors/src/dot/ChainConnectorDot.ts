@@ -68,6 +68,18 @@ class CallerUnsubscribedError extends Error {
   }
 }
 
+class SocketResetError extends Error {
+  type: "SOCKET_RESET_ERROR"
+  chainId: string
+
+  constructor(chainId: string, options?: ErrorOptions) {
+    super(`Socket was reset for chain ${chainId}`, options)
+
+    this.type = "SOCKET_RESET_ERROR"
+    this.chainId = chainId
+  }
+}
+
 type SocketUserId = number
 
 /**
@@ -88,6 +100,8 @@ export class ChainConnectorDot implements IChainConnectorDot {
   #socketConnections: Record<DotNetworkId, Websocket> = {}
   #socketKeepAliveIntervals: Record<DotNetworkId, ReturnType<typeof setInterval>> = {}
   #socketUsers: Record<DotNetworkId, SocketUserId[]> = {}
+  /** Active subscriptions, to be notified if their socket is reset */
+  #resetListeners = new WeakMap<Websocket, Set<() => void>>()
   /** Last real RPC on this chain. The system_health ping does not update it. */
   #lastRpcAt: Record<DotNetworkId, number> = {}
 
@@ -308,107 +322,160 @@ export class ChainConnectorDot implements IChainConnectorDot {
     // we queue up our work to clean up our subscription when this promise rejects
     const callerUnsubscribed = unsubDeferred.promise
 
+    // create subscription asynchronously so that the caller can unsubscribe without waiting for
+    // the subscription to be created (which can take some time if e.g. the connection can't be established)
+    ;(async () => {
+      let outcome = await this.runSubscription(
+        { chainId, subscribeMethod, responseMethod, params, callback, timeout, callerUnsubscribed },
+        socketUserId,
+        ws,
+      )
+
+      // the socket has been replaced: restore the subscription on the new one
+      while (outcome === "reset") {
+        // submitted transactions must not be re-broadcast
+        if (responseMethod.startsWith("author_"))
+          return callback(new ChainConnectionError(chainId), null)
+
+        try {
+          const [newSocketUserId, newWs] = await this.connectChainSocket(chainId)
+          outcome = await this.runSubscription(
+            {
+              chainId,
+              subscribeMethod,
+              responseMethod,
+              params,
+              callback,
+              timeout,
+              callerUnsubscribed,
+            },
+            newSocketUserId,
+            newWs,
+          )
+        } catch (error) {
+          return callback(new StaleRpcError(chainId, { cause: error }), null)
+        }
+      }
+    })().catch((error) => log.warn(error))
+
+    return unsubscribe
+  }
+
+  /**
+   * Creates a subscription on a socket, and keeps it open until either:
+   * - the caller unsubscribes (`done`)
+   * - the subscription can't be created, in which case the callback is notified of the error (`done`)
+   * - the socket is reset, in which case the subscription needs to be restored on another socket (`reset`)
+   */
+  private async runSubscription(
+    {
+      chainId,
+      subscribeMethod,
+      responseMethod,
+      params,
+      callback,
+      timeout,
+      callerUnsubscribed,
+    }: {
+      chainId: DotNetworkId
+      subscribeMethod: string
+      responseMethod: string
+      params: unknown[]
+      callback: ProviderInterfaceCallback
+      timeout: number | false
+      callerUnsubscribed: Promise<unknown>
+    },
+    socketUserId: SocketUserId,
+    ws: Websocket,
+  ): Promise<"done" | "reset"> {
+    const resetDeferred = Deferred()
+    let isReset = false
+    const onReset = () => {
+      isReset = true
+      resetDeferred.reject(new SocketResetError(chainId))
+    }
+    const resetListeners = this.#resetListeners.get(ws) ?? new Set()
+    this.#resetListeners.set(ws, resetListeners.add(onReset))
+
+    // never resolves, rejects if the caller unsubscribes or if the socket is reset
+    const interrupted = Promise.race([callerUnsubscribed, resetDeferred.promise])
+    interrupted.catch(() => {}) // prevents unhandled rejections
+
+    const unsubStale = ws.on(
+      "stale-rpcs",
+      ({ nextBackoffInterval }: { nextBackoffInterval?: number } = {}) => {
+        callback(new StaleRpcError(chainId), null)
+
+        if (this.#connectionMetaDb && nextBackoffInterval) {
+          const id = chainId
+          this.#connectionMetaDb.chainBackoffInterval.put({ id, interval: nextBackoffInterval }, id)
+        }
+      },
+    )
+    const unsubConnected = ws.on("connected", () => {
+      if (this.#connectionMetaDb) this.#connectionMetaDb.chainBackoffInterval.delete(chainId)
+    })
+
     // used to detect when there are no more websockets available from the browser websocket pool
     // in this scenario, we'll be waiting for ws.isReady until some existing sockets are closed
     //
     // while we're waiting, we'll send an error back to the caller so that they can show some useful
     // info to the user
-    let noMoreSocketsTimeout: NodeJS.Timeout | undefined = undefined
+    const noMoreSocketsTimeout = setTimeout(
+      () => callback(new WebsocketAllocationExhaustedError(chainId), null),
+      30_000, // 30 seconds in ms
+    )
 
-    // create subscription asynchronously so that the caller can unsubscribe without waiting for
-    // the subscription to be created (which can take some time if e.g. the connection can't be established)
-    ;(async () => {
+    // the caller can unsubscribe, or the socket be reset, before the subscription id is known
+    let subscriptionId: string | number | null = null
+    let interruption: unknown = null
+
+    const unsubscribeFromWs = async (id: string | number) => {
+      if (interruption instanceof CallerUnsubscribedError && interruption.unsubscribeMethod)
+        await ws.unsubscribe(responseMethod, interruption.unsubscribeMethod, id)
+    }
+
+    try {
       // wait for ws to be ready, but don't wait forever
       // if timeout is number, cancel when timeout is reached (or caller unsubscribes)
       // if timeout is false, only cancel when the caller unsubscribes
-      let unsubRpcStatus: (() => void) | null = null
-      try {
-        const unsubStale = ws.on(
-          "stale-rpcs",
-          ({ nextBackoffInterval }: { nextBackoffInterval?: number } = {}) => {
-            callback(new StaleRpcError(chainId), null)
+      await Promise.race([timeout ? this.waitForWs(ws, timeout) : ws.isReady, interrupted])
+      clearTimeout(noMoreSocketsTimeout)
 
-            if (this.#connectionMetaDb && nextBackoffInterval) {
-              const id = chainId
-              this.#connectionMetaDb.chainBackoffInterval.put(
-                { id, interval: nextBackoffInterval },
-                id,
-              )
-            }
-          },
-        )
-        const unsubConnected = ws.on("connected", () => {
-          if (this.#connectionMetaDb) this.#connectionMetaDb.chainBackoffInterval.delete(chainId)
+      this.noteRpcActivity(chainId)
+      const subscribed = ws
+        .subscribe(responseMethod, subscribeMethod, params, callback)
+        .then((id) => {
+          subscriptionId = id
+          if (interruption) unsubscribeFromWs(id).catch((error) => log.warn(error))
         })
-        unsubRpcStatus = () => {
-          unsubStale()
-          unsubConnected()
-        }
+      subscribed.catch(() => {}) // prevents unhandled rejections if interrupted first
+      await Promise.race([subscribed, interrupted])
 
-        noMoreSocketsTimeout = setTimeout(
-          () => callback(new WebsocketAllocationExhaustedError(chainId), null),
-          30_000, // 30 seconds in ms
-        )
+      // subscription is active
+      await interrupted
+      return "done"
+    } catch (error) {
+      interruption = error
 
-        if (timeout) await Promise.race([this.waitForWs(ws, timeout), callerUnsubscribed])
-        else await Promise.race([ws.isReady, callerUnsubscribed])
-
-        clearTimeout(noMoreSocketsTimeout)
-      } catch (error) {
-        clearTimeout(noMoreSocketsTimeout)
-
-        unsubRpcStatus && unsubRpcStatus()
-        await this.disconnectChainSocket(chainId, socketUserId)
-        return
+      if (error instanceof CallerUnsubscribedError) {
+        if (subscriptionId !== null)
+          await unsubscribeFromWs(subscriptionId).catch((error) => log.warn(error))
+      } else if (isReset) {
+        return "reset"
+      } else {
+        // without this the caller would wait forever for updates which will never come
+        callback(error as Error, null)
       }
 
-      // create subscription on ws
-      // handle the scenarios where the caller unsubscribes before the subscription has been created and:
-      // - the subscriptionId is already set
-      // - the subscriptionId is not set yet, but will be
-      let subscriptionId: string | number | null = null
-      let disconnected = false
-      let unsubscribeMethod: string | undefined = undefined
-      try {
-        this.noteRpcActivity(chainId)
-        await Promise.race([
-          ws.subscribe(responseMethod, subscribeMethod, params, callback).then((id) => {
-            if (disconnected) {
-              unsubscribeMethod && ws.unsubscribe(responseMethod, unsubscribeMethod, id)
-            } else subscriptionId = id
-          }),
-          callerUnsubscribed,
-        ])
-      } catch (error) {
-        if (error instanceof CallerUnsubscribedError) unsubscribeMethod = error.unsubscribeMethod
-
-        unsubRpcStatus && unsubRpcStatus()
-        disconnected = true
-
-        if (subscriptionId !== null && unsubscribeMethod)
-          await ws.unsubscribe(responseMethod, unsubscribeMethod, subscriptionId)
-
-        await this.disconnectChainSocket(chainId, socketUserId)
-        return
-      }
-
-      // unsubscribe from ws subscription when the caller has unsubscribed
-      callerUnsubscribed
-        .catch(async (error) => {
-          let unsubscribeMethod = undefined
-          if (error instanceof CallerUnsubscribedError) unsubscribeMethod = error.unsubscribeMethod
-
-          unsubRpcStatus && unsubRpcStatus()
-
-          if (subscriptionId !== null && unsubscribeMethod)
-            await ws.unsubscribe(responseMethod, unsubscribeMethod, subscriptionId)
-
-          await this.disconnectChainSocket(chainId, socketUserId)
-        })
-        .catch((error) => log.warn(error))
-    })()
-
-    return unsubscribe
+      return "done"
+    } finally {
+      clearTimeout(noMoreSocketsTimeout)
+      unsubStale()
+      unsubConnected()
+      resetListeners.delete(onReset)
+      await this.disconnectChainSocket(chainId, socketUserId)
+    }
   }
 
   /**
@@ -425,6 +492,11 @@ export class ChainConnectorDot implements IChainConnectorDot {
       delete this.#socketConnections[chainId]
       delete this.#socketUsers[chainId]
       delete this.#lastRpcAt[chainId]
+      // subscriptions which were using this socket need to move to a new one
+      const resetListeners = this.#resetListeners.get(ws)
+      this.#resetListeners.delete(ws)
+      resetListeners?.forEach((onReset) => onReset())
+
       await ws.disconnect()
     } catch (error) {
       log.warn(`Error occurred reseting socket ${chainId}`, error)
@@ -530,6 +602,9 @@ export class ChainConnectorDot implements IChainConnectorDot {
     chainId: DotNetworkId,
     socketUserId: SocketUserId,
   ): Promise<void> {
+    // when a socket is reset its users are cleared, they must not affect the one which replaced it
+    if (!this.#socketUsers[chainId]?.includes(socketUserId)) return
+
     this.removeSocketUser(chainId, socketUserId)
 
     if (this.#socketUsers[chainId].length > 0) return
