@@ -1,0 +1,3 @@
+# Gitignored files that Claude Code copies from the main checkout into a new
+# worktree. Paths only, never values. `git worktree add` ignores this file.
+apps/extension/.env
