@@ -6,6 +6,7 @@ import { ScaleApi } from "@taostats-wallet/sapi"
 import { SignerPayloadJSON } from "extension-core"
 import { log } from "extension-shared"
 import { useEffect, useMemo, useState } from "react"
+import { useTranslation } from "react-i18next"
 
 import { api } from "@ui/api"
 import { useScaleApi } from "@ui/hooks/sapi/useScaleApi"
@@ -13,13 +14,16 @@ import { useSubstrateDryRun } from "@ui/hooks/useSubstrateDryRun"
 import { useTip } from "@ui/hooks/useTip"
 import { useBalance, useNetworkById, useToken } from "@ui/state"
 
+import { getReceivingTransferBatch, ReceivingRecipient } from "./receivingAddress"
 import { SendFundsTransactionProps } from "./types"
 import { useFeeToken } from "./useFeeToken"
+import { RecipientRegistration, useRecipientRegistration } from "./useRecipientRegistration"
 
 export const useSendFundsTransactionDot = ({
   tokenId,
   from,
   to,
+  receivingRecipient,
   value,
   sendMax,
   allowReap,
@@ -35,23 +39,74 @@ export const useSendFundsTransactionDot = ({
 
   const qSapi = useScaleApi(token?.networkId)
 
-  const qPayload = usePayload({
-    sapi: qSapi?.data,
+  // sending to an unregistered receiving address registers it, in the same transaction
+  const qRegistration = useRecipientRegistration(qSapi?.data, receivingRecipient)
+  const registrationDeposit =
+    qRegistration.data?.status === "unregistered" ? qRegistration.data.deposit : null
+  const isRegistering = registrationDeposit !== null
+
+  const tipPlanck = tipToken?.id === token?.id ? BigInt(qTip.data ?? "0") : 0n
+  const getMaxAmount = (fee: string | undefined) => {
+    if (!balance || !isTokenDot(token) || qTip.isLoading) return null
+    if (token.type !== "substrate-native") return balance.transferable.planck?.toString() ?? "0"
+    if (!fee) return null
+
+    // registering leaves the deposit reserved, and the sender's account alive
+    const registrationReserve = isRegistering
+      ? registrationDeposit + BigInt(token.existentialDeposit ?? "0")
+      : 0n
+    const val = balance.transferable.planck - BigInt(fee) - tipPlanck - registrationReserve
+    return String(val > 0n ? val : 0n)
+  }
+
+  const payloadInputs = {
     token: token as Token,
     network: network as DotNetwork,
     from: from as string,
     to: to as string,
-    value,
-    method: sendMax ? "all" : allowReap ? "allow-death" : "keep-alive",
     tip: qTip.data ?? "0",
+    receivingRecipient,
+    registration: qRegistration.error ? null : qRegistration.data,
+    isLocked,
+  }
+
+  // Max must leave room for the fee of the whole batch: estimate it with the largest transfer
+  const qRegistrationFeePayload = usePayload({
+    ...payloadInputs,
+    sapi: isRegistering ? qSapi?.data : null,
+    value: isRegistering ? balance?.transferable.planck.toString() : undefined,
+    method: "keep-alive",
+  })
+  const qRegistrationFee = useEstimateFee({
+    sapi: qSapi?.data,
+    payload: qRegistrationFeePayload.data?.payload,
     isLocked,
   })
 
-  const qEstimateFee = useEstimateFee({
+  // a registering transfer always carries an amount, so it can't be a transfer_all
+  const qPayload = usePayload({
+    ...payloadInputs,
     sapi: qSapi?.data,
-    payload: qPayload.data?.payload,
+    requireNonZero: isRegistering,
+    value:
+      isRegistering && sendMax
+        ? (getMaxAmount(qRegistrationFee.data?.partialFee) ?? undefined)
+        : value,
+    method: isRegistering
+      ? "keep-alive"
+      : sendMax
+        ? "all"
+        : allowReap
+          ? "allow-death"
+          : "keep-alive",
+  })
+
+  const qTransferFee = useEstimateFee({
+    sapi: qSapi?.data,
+    payload: isRegistering ? undefined : qPayload.data?.payload,
     isLocked,
   })
+  const qEstimateFee = isRegistering ? qRegistrationFee : qTransferFee
 
   const qDryRun = useSubstrateDryRun(qPayload.data?.payload)
 
@@ -60,21 +115,7 @@ export const useSendFundsTransactionDot = ({
     if (qDryRun.error) log.error("Dry run error", qDryRun.error)
   }, [qDryRun.data, qDryRun.error])
 
-  const maxAmount = useMemo(() => {
-    if (!balance || !isTokenDot(token) || qTip.isLoading) return null
-
-    const tipPlanck = tipToken?.id === token.id ? BigInt(qTip.data ?? "0") : 0n
-
-    switch (token.type) {
-      case "substrate-native": {
-        if (!qEstimateFee.data) return null
-        const val = balance.transferable.planck - BigInt(qEstimateFee.data.partialFee) - tipPlanck
-        return String(val > 0n ? val : 0n)
-      }
-      default:
-        return balance.transferable.planck?.toString() ?? "0"
-    }
-  }, [balance, qEstimateFee.data, qTip, tipToken?.id, token])
+  const maxAmount = getMaxAmount(qEstimateFee.data?.partialFee)
 
   const estimatedFee = useMemo(
     () => (qEstimateFee.data ? qEstimateFee.data.partialFee.toString() : null),
@@ -82,14 +123,22 @@ export const useSendFundsTransactionDot = ({
   )
 
   const [isLoading, isRefetching, error] = useMemo(() => {
-    const queries = [qSapi, qTip, qPayload, qEstimateFee, qDryRun]
+    const queries = [
+      qSapi,
+      qTip,
+      qRegistration,
+      qRegistrationFeePayload,
+      qPayload,
+      qEstimateFee,
+      qDryRun,
+    ]
 
     const isLoading = queries.some((q) => q.isLoading)
     const isRefetching = queries.some((q) => q.isRefetching)
     const error = queries.map((q) => q.error).find((err) => !!err)
 
     return [isLoading, isRefetching, error]
-  }, [qTip, qSapi, qPayload, qEstimateFee, qDryRun])
+  }, [qTip, qSapi, qRegistration, qRegistrationFeePayload, qPayload, qEstimateFee, qDryRun])
 
   if (!isTokenDot(token)) return null
 
@@ -106,6 +155,7 @@ export const useSendFundsTransactionDot = ({
     maxAmount,
     estimatedFee,
     feeTokenId: feeToken?.id,
+    registrationDeposit,
 
     tip: qTip.data ?? "0",
 
@@ -129,6 +179,9 @@ const usePayload = ({
   value = "0", // default to "0" to force fee estimation
   method,
   tip,
+  receivingRecipient,
+  registration,
+  requireNonZero = false,
   isLocked,
 }: {
   sapi: ScaleApi | null | undefined
@@ -139,13 +192,40 @@ const usePayload = ({
   value: string | undefined
   method: BalanceTransferType
   tip: string | undefined
+  receivingRecipient: ReceivingRecipient | null | undefined
+  registration: RecipientRegistration | null | undefined
+  requireNonZero?: boolean
   isLocked: boolean
 }) => {
+  const { t } = useTranslation()
+
   return useQuery({
-    queryKey: ["callData", token?.id, network?.id, from, to, value, sapi?.id, method, tip],
+    queryKey: [
+      "callData",
+      token?.id,
+      network?.id,
+      from,
+      to,
+      value,
+      sapi?.id,
+      method,
+      tip,
+      receivingRecipient?.receivingAddress,
+      registration?.status,
+      registration?.status === "unregistered" ? String(registration.deposit) : null,
+      requireNonZero,
+    ],
     queryFn: async () => {
       if (!token?.networkId || network?.platform !== "polkadot" || !from || !to || !sapi || !method)
         return null
+      if (receivingRecipient && token.type !== "substrate-native")
+        throw new Error(
+          t("Only {{symbol}} can be sent to a receiving address", {
+            symbol: network.nativeCurrency?.symbol ?? "TAO",
+          }),
+        )
+      if (receivingRecipient && !registration) return null
+      if (requireNonZero && !BigInt(value)) return null
 
       const mod = BALANCE_MODULES.find((mod) => mod.type === token.type)
       if (mod?.platform !== "polkadot") throw new Error(`Unsupported module type: ${mod?.type}`)
@@ -164,11 +244,23 @@ const usePayload = ({
       })
 
       const decodedCall = sapi.getDecodedCallFromPayload(callData)
+      const config = { address: from, tip: tip?.length ? BigInt(tip) : 0n }
 
-      return sapi.getExtrinsicPayload(decodedCall.pallet, decodedCall.method, decodedCall.args, {
-        address: from,
-        tip: tip?.length ? BigInt(tip) : 0n,
-      })
+      if (!receivingRecipient || !registration)
+        return sapi.getExtrinsicPayload(
+          decodedCall.pallet,
+          decodedCall.method,
+          decodedCall.args,
+          config,
+        )
+
+      // the transfer and the recipient's registration (or its check): all happen or none
+      return sapi.getExtrinsicPayload(
+        "Utility",
+        "batch_all",
+        getReceivingTransferBatch(receivingRecipient, registration, decodedCall),
+        config,
+      )
     },
     refetchInterval: false,
     enabled: !isLocked,

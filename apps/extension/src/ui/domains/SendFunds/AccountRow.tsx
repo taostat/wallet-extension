@@ -24,6 +24,8 @@ type AccountRowAccount = {
   total?: number
   /** shown in place of the address of an account that can't be picked */
   disabledReason?: string
+  /** shown in place of the address */
+  subtitle?: string
 }
 
 type AccountRowProps = {
@@ -89,8 +91,10 @@ export const AccountRow = ({
             </div>
             <AccountTypeIcon account={walletAccount} className="text-fg-brand" />
           </div>
-          {account.disabledReason ? (
-            <div className="text-fg-secondary text-xs">{account.disabledReason}</div>
+          {account.disabledReason || account.subtitle ? (
+            <div className="text-fg-secondary text-xs">
+              {account.disabledReason ?? account.subtitle}
+            </div>
           ) : (
             <Address className="text-fg-secondary text-xs" address={displayAddress} />
           )}

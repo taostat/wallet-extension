@@ -17,6 +17,11 @@ import type { MlDsaProfile } from "./curves"
 import { addressFromPublicKey } from "../address"
 import { isValidMnemonic } from "../mnemonic"
 import { MLDSA_FIXED_PROFILE, MLDSA_ROTATING_PROFILE } from "./curves"
+import {
+  decodeHashedReceivingAddress,
+  decodeMlDsaReceivingAddress,
+  getHashedAccountId,
+} from "./receiving"
 
 export * from "./curves"
 export * from "./receiving"
@@ -162,6 +167,24 @@ export const getRotatingMlDsaDescriptor = (master: Uint8Array) =>
 
 export const getRotatingMlDsaAccountId = (master: Uint8Array) =>
   getMlDsaAccountId(getRotatingMlDsaDescriptor(master))
+
+const HASHED_RECEIVING_ADDRESS_LENGTH = 60
+
+export type ReceivingAddress = {
+  kind: "hashed" | "mldsa"
+  descriptor: Uint8Array
+  accountId: Uint8Array
+}
+
+/** The account behind a `tao_` receiving address, of either kind; throws if it isn't one */
+export const decodeReceivingAddress = (address: string): ReceivingAddress => {
+  if (address.length === HASHED_RECEIVING_ADDRESS_LENGTH) {
+    const descriptor = decodeHashedReceivingAddress(address)
+    return { kind: "hashed", descriptor, accountId: getHashedAccountId(descriptor) }
+  }
+  const descriptor = decodeMlDsaReceivingAddress(address)
+  return { kind: "mldsa", descriptor, accountId: getMlDsaAccountId(descriptor) }
+}
 
 export const getMlDsaHeader = (key: Omit<MlDsaKey, "keySeed">) =>
   concat(

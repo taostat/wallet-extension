@@ -37,12 +37,12 @@ import { useSendFundsTransactionDot } from "./useSendFundsTransactionDot"
 const TAO_MAX_DUST_TOKENS = "0.01"
 
 const useSendFundsTransaction = () => {
-  const { from, to, tokenId, amount, allowReap, sendMax } = useSendFundsWizard()
+  const { from, to, receivingRecipient, tokenId, amount, allowReap, sendMax } = useSendFundsWizard()
   const token = useToken(tokenId)
 
   const inputs = useMemo<SendFundsTransactionProps>(() => {
-    return { tokenId, from, to, value: amount, sendMax, allowReap }
-  }, [allowReap, amount, from, sendMax, to, tokenId])
+    return { tokenId, from, to, receivingRecipient, value: amount, sendMax, allowReap }
+  }, [allowReap, amount, from, sendMax, to, receivingRecipient, tokenId])
 
   const txDot = useSendFundsTransactionDot(inputs)
 
@@ -108,7 +108,8 @@ export type ToWarning = "AZERO_ID" | undefined
 
 const useSendFundsProvider = () => {
   const { t } = useTranslation()
-  const { from, to, tokenId, amount, allowReap, sendMax, set, gotoProgress } = useSendFundsWizard()
+  const { from, to, receivingRecipient, tokenId, amount, allowReap, sendMax, set, gotoProgress } =
+    useSendFundsWizard()
   const [isLocked, setIsLocked] = useState(false)
   const [recipientWarning, setRecipientWarning] = useState<ToWarning>()
   const leaveDustOnMaxSendTao = useSettingValue("leaveDustOnMaxSendTao")
@@ -131,6 +132,8 @@ const useSendFundsProvider = () => {
   const method: BalanceTransferType = sendMax ? "all" : allowReap ? "allow-death" : "keep-alive"
 
   const transaction = useSendFundsTransaction()
+  const registrationDeposit =
+    transaction?.platform === "polkadot" ? transaction.registrationDeposit : null
 
   const transfer = useMemo(() => {
     if (!token) return null
@@ -179,7 +182,7 @@ const useSendFundsProvider = () => {
         transaction?.platform === "polkadot" && transaction.tip ? BigInt(transaction.tip) : 0n
 
       const spend: Record<TokenId, bigint> = {}
-      spend[token.id] = BigInt(transferAmount)
+      spend[token.id] = BigInt(transferAmount) + (registrationDeposit ?? 0n)
       spend[feeToken.id] = (spend[feeToken.id] ?? 0n) + BigInt(maxFee)
       if (tip && tipToken) spend[tipToken.id] = (spend[tipToken.id] ?? 0n) + tip
 
@@ -209,6 +212,7 @@ const useSendFundsProvider = () => {
     tokenRates,
     balances,
     tokenRatesMap,
+    registrationDeposit,
   ])
 
   const tokensToBeReaped = useMemo(() => {
@@ -308,6 +312,23 @@ const useSendFundsProvider = () => {
           error: t("Insufficient {{symbol}} to pay for fees", { symbol: feeToken.symbol }),
         }
 
+      // registering reserves the deposit, and the sender's account must stay alive
+      if (registrationDeposit !== null && token) {
+        const required =
+          (transfer?.planck ?? 0n) +
+          BigInt(transaction.estimatedFee) +
+          registrationDeposit +
+          BigInt(isTokenNeedExistentialDeposit(token) ? (token.existentialDeposit ?? "0") : "0")
+        if ((balance?.transferable.planck ?? 0n) < required)
+          return {
+            isValid: false,
+            error: t("Insufficient {{symbol}} to pay for the registration deposit and fees", {
+              symbol: token.symbol,
+            }),
+          }
+        if (!transfer?.planck) return { isValid: false, error: undefined }
+      }
+
       for (const cost of maxCostBreakdown)
         if (cost.balance.planck < cost.cost.planck)
           return {
@@ -367,6 +388,7 @@ const useSendFundsProvider = () => {
     maxCostBreakdown,
     tokensToBeReaped,
     isSendingEnough,
+    registrationDeposit,
   ])
 
   const isLoading = transaction?.isLoading
@@ -460,6 +482,8 @@ const useSendFundsProvider = () => {
     tokenRates,
     maxAmount,
     estimatedFee,
+    registrationDeposit,
+    receivingRecipient,
     feeToken,
     feeTokenBalance,
     feeTokenRates,

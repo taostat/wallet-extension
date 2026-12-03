@@ -6,6 +6,7 @@ import { useSelectedCurrency } from "@ui/state"
 
 import { TokensAndFiat } from "../../Asset/TokensAndFiat"
 import { NetworkLogo } from "../../Networks/NetworkLogo"
+import { RegistrationDepositRow } from "../RegistrationDeposit"
 import { SendFundsFeeTooltip } from "../SendFundsFeeTooltip"
 import { useSendFunds } from "../useSendFunds"
 import { Container } from "./Container"
@@ -36,6 +37,7 @@ export const FeesSummary = () => {
       className={classNames("space-y-2 px-2 py-2", isLoading && !estimatedFee && "animate-pulse")}
     >
       <NetworkRow />
+      <RegistrationDepositRow />
       <div className="flex w-full items-center justify-between gap-2">
         <div className="whitespace-nowrap">
           {t("Estimated Fee")} <SendFundsFeeTooltip />
