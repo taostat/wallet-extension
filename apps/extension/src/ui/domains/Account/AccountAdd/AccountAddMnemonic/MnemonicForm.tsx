@@ -28,6 +28,10 @@ import { notify, notifyUpdate } from "@taostats/components/Notifications"
 import { Spacer } from "@taostats/components/Spacer"
 import { api } from "@ui/api"
 import { AccountIcon } from "@ui/domains/Account/AccountIcon"
+import {
+  QuantumResistantCurve,
+  QuantumResistantKeyTypeSelector,
+} from "@ui/domains/Account/QuantumResistantKeyTypeSelector"
 import { useAccounts } from "@ui/state"
 
 import { BackToAddAccountButton } from "../BackToAddAccountButton"
@@ -45,15 +49,20 @@ const cleanupMnemonic = (input = "") =>
 const countWords = (mnemonic = "") => cleanupMnemonic(mnemonic).split(" ").filter(isTruthy).length
 
 // Bittensor quantum-resistant account (ML-DSA-65): one per 24-word phrase, no derivation path
-const QUANTUM_RESISTANT_CURVE: KeypairCurve = "bittensor-mldsa65"
-
-const getCurve = (platform: AccountPlatform, quantumResistant: boolean | undefined) =>
-  quantumResistant ? QUANTUM_RESISTANT_CURVE : getDefaultCurveForAccountPlatform(platform)
+const getCurve = (
+  platform: AccountPlatform,
+  quantumResistant: boolean | undefined,
+  quantumResistantCurve: QuantumResistantCurve | undefined,
+): KeypairCurve =>
+  quantumResistant
+    ? (quantumResistantCurve ?? "bittensor-mldsa65")
+    : getDefaultCurveForAccountPlatform(platform)
 
 type FormData = {
   name: string
   platform: AccountPlatform
   quantumResistant: boolean
+  quantumResistantCurve: QuantumResistantCurve
   mnemonic: string
   mode: AccountAddDerivationMode
   derivationPath: string
@@ -75,6 +84,10 @@ export const AccountAddMnemonicForm = () => {
           name: yup.string().trim().required(" "),
           platform: yup.mixed<AccountPlatform>().oneOf(SUPPORTED_ACCOUNT_PLATFORMS).defined(),
           quantumResistant: yup.boolean().defined(),
+          quantumResistantCurve: yup
+            .mixed<QuantumResistantCurve>()
+            .oneOf(["bittensor-mldsa65", "bittensor-mldsa65-rotating"])
+            .defined(),
           mode: yup
             .mixed<AccountAddDerivationMode>((v): v is AccountAddDerivationMode =>
               ["first", "custom", "multi"].includes(v),
@@ -92,7 +105,14 @@ export const AccountAddMnemonicForm = () => {
         })
         .required()
         .test("account-exists", t("Account exists"), async (val, ctx) => {
-          const { mnemonic, platform, quantumResistant, derivationPath, mode } = val as FormData
+          const {
+            mnemonic,
+            platform,
+            quantumResistant,
+            quantumResistantCurve,
+            derivationPath,
+            mode,
+          } = val as FormData
           if (!platform || !mnemonic) return false
           if (mode === "multi") return true
 
@@ -102,7 +122,7 @@ export const AccountAddMnemonicForm = () => {
               message: t("Quantum-resistant accounts need a 24-word recovery phrase"),
             })
 
-          const curve = getCurve(platform, quantumResistant)
+          const curve = getCurve(platform, quantumResistant, quantumResistantCurve)
           if (!curve) return false
 
           let address: string
@@ -134,15 +154,20 @@ export const AccountAddMnemonicForm = () => {
     watch,
     formState: { errors, isValid, isSubmitting },
   } = useForm<FormData>({
-    defaultValues: { quantumResistant: false, ...data } as FormData,
+    defaultValues: {
+      quantumResistant: false,
+      quantumResistantCurve: "bittensor-mldsa65",
+      ...data,
+    } as FormData,
     mode: "onChange",
     resolver: yupResolver(schema),
   })
 
-  const { platform, quantumResistant, mnemonic, mode, derivationPath } = watch()
+  const { platform, quantumResistant, quantumResistantCurve, mnemonic, mode, derivationPath } =
+    watch()
   const curve = useMemo(
-    () => (platform ? getCurve(platform, quantumResistant) : null),
-    [platform, quantumResistant],
+    () => (platform ? getCurve(platform, quantumResistant, quantumResistantCurve) : null),
+    [platform, quantumResistant, quantumResistantCurve],
   )
 
   const words = useMemo(() => countWords(mnemonic), [mnemonic])
@@ -171,8 +196,16 @@ export const AccountAddMnemonicForm = () => {
   }, [derivationPath, isValid, mnemonic, curve])
 
   const submit = useCallback(
-    async ({ platform, quantumResistant, name, mnemonic, mode, derivationPath }: FormData) => {
-      const curve = getCurve(platform, quantumResistant)
+    async ({
+      platform,
+      quantumResistant,
+      quantumResistantCurve,
+      name,
+      mnemonic,
+      mode,
+      derivationPath,
+    }: FormData) => {
+      const curve = getCurve(platform, quantumResistant, quantumResistantCurve)
       if (!curve) return
 
       updateData({ name, mnemonic, mode, derivationPath, curve })
@@ -238,9 +271,13 @@ export const AccountAddMnemonicForm = () => {
       setValue("quantumResistant", checked, { shouldValidate: true })
       // one account per phrase, at no derivation path
       setValue("mode", "first", { shouldValidate: true })
-      setValue("derivationPath", getDerivationPathForCurve(getCurve(platform, checked)), {
-        shouldValidate: true,
-      })
+      setValue(
+        "derivationPath",
+        getDerivationPathForCurve(getCurve(platform, checked, undefined)),
+        {
+          shouldValidate: true,
+        },
+      )
     },
     [setValue, platform],
   )
@@ -310,11 +347,25 @@ export const AccountAddMnemonicForm = () => {
             {t("Quantum-resistant account")}
           </Checkbox>
           {quantumResistant && (
-            <p className="text-fg-secondary mt-1 text-xs">
-              {t(
-                "Signs with ML-DSA and works on Bittensor only, with higher fees and no dapps yet. The same phrase gives a different address than a standard account.",
-              )}
-            </p>
+            <>
+              <p className="text-fg-secondary mt-1 text-xs">
+                {t(
+                  "Signs with ML-DSA and works on Bittensor only, with higher fees. It can't sign messages, and some dapps don't support it.",
+                )}
+              </p>
+              <QuantumResistantKeyTypeSelector
+                className="mt-3"
+                value={quantumResistantCurve}
+                onChange={(curve) =>
+                  setValue("quantumResistantCurve", curve, { shouldValidate: true })
+                }
+              />
+              <p className="text-fg-secondary mt-2 text-xs">
+                {t(
+                  'Choose the key type you originally used (btcli calls rotating accounts "hashed"). The same recovery phrase gives a different address for each key type, and for a standard account.',
+                )}
+              </p>
+            </>
           )}
           <Spacer small />
           {!quantumResistant && (

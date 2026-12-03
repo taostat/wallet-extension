@@ -1,3 +1,4 @@
+import { isMlDsaCurve, KeypairCurve } from "@taostats-wallet/crypto"
 import { useTranslation } from "react-i18next"
 import { useSearchParams } from "react-router-dom"
 
@@ -11,7 +12,8 @@ const Content = () => {
   const { t } = useTranslation()
   const { setAddress } = useSelectAccountAndNavigate("/portfolio")
   const [params] = useSearchParams()
-  const isQuantumResistant = params.get("curve") === "bittensor-mldsa65"
+  const curve = params.get("curve") as KeypairCurve | null
+  const isQuantumResistant = !!curve && isMlDsaCurve(curve)
 
   return (
     <>

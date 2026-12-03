@@ -1,7 +1,9 @@
 import {
   base58,
   deriveKeypair,
+  encodeMlDsaReceivingAddress,
   entropyToSeed,
+  hex,
   KeypairCurve,
   mnemonicToEntropy,
 } from "@taostats-wallet/crypto"
@@ -19,6 +21,7 @@ const DERIVATION_PATH_ETHEREUM = "m/44'/60'/0'/0/0"
 const DERIVATION_PATH_SOLANA = "m/44'/501'/0'/0'"
 const CONTACT_ADDRESS = "5DceuTr7XPqw67PNHW9ewzzo2cZ7Cm8HgfjwUqEpd8Mh8QNg"
 
+const MLDSA_MNEMONIC = [...Array(23).fill("abandon"), "art"].join(" ")
 const VALID_PASSWORD = " VALID_PASSWORD 😎 "
 const WRONG_PASSWORD = " WRONG_PASSWORD 😡 "
 const WRONG_PASSWORD_2 = VALID_PASSWORD.trim()
@@ -144,6 +147,41 @@ describe("keyring", () => {
     ).rejects.toThrow("Unsupported curve")
 
     expect(keyring.getAccounts()).toHaveLength(accountsBefore)
+  })
+
+  it("rotating quantum-resistant accounts keep the descriptor they register with", async () => {
+    const quantumKeyring = Keyring.create()
+    const rotating = await quantumKeyring.addAccountDerive(
+      {
+        type: "new-mnemonic",
+        name: "rotating",
+        mnemonicName: "quantum",
+        mnemonic: MLDSA_MNEMONIC,
+        confirmed: true,
+        curve: "bittensor-mldsa65-rotating",
+        derivationPath: "",
+      },
+      VALID_PASSWORD,
+    )
+    const standard = await quantumKeyring.addAccountDerive(
+      {
+        type: "existing-mnemonic",
+        mnemonicId: quantumKeyring.getMnemonics()[0]!.id,
+        name: "standard",
+        curve: "bittensor-mldsa65",
+        derivationPath: "",
+      },
+      VALID_PASSWORD,
+    )
+
+    if (rotating.type !== "keypair" || standard.type !== "keypair")
+      throw new Error("keypair expected")
+    expect(rotating.address).not.toBe(standard.address)
+    expect(rotating.mlDsaDescriptor).toMatch(/^0x0204[0-9a-f]{128}$/)
+    expect(() =>
+      encodeMlDsaReceivingAddress(hex.decode(rotating.mlDsaDescriptor!.slice(2))),
+    ).not.toThrow()
+    expect(standard.mlDsaDescriptor).toBeUndefined()
   })
 
   it("can export", async () => {

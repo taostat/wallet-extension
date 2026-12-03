@@ -1,6 +1,6 @@
-import { MLDSA_FIXED_PROFILE, normalizeAddress } from "@taostats-wallet/crypto"
+import { normalizeAddress } from "@taostats-wallet/crypto"
 import { MlDsaProfile } from "@taostats-wallet/sapi"
-import { isAccountBittensorMlDsa } from "extension-core"
+import { getAccountMlDsaProfile } from "extension-core"
 import { firstValueFrom } from "rxjs"
 
 import { accountsMap$ } from "@ui/state"
@@ -11,5 +11,5 @@ import { accountsMap$ } from "@ui/state"
  */
 export const getMlDsaProfile = async (address: string): Promise<MlDsaProfile | null> => {
   const accounts = await firstValueFrom(accountsMap$)
-  return isAccountBittensorMlDsa(accounts[normalizeAddress(address)]) ? MLDSA_FIXED_PROFILE : null
+  return getAccountMlDsaProfile(accounts[normalizeAddress(address)])
 }

@@ -26,6 +26,7 @@ import { SearchInput } from "@taostats/components/SearchInput"
 import { useSendFundsWizard } from "@ui/apps/popup/pages/SendFunds/context"
 import { useAccounts, useNetworkById, useToken } from "@ui/state"
 
+import { useUnregisteredRotatingAddresses } from "../Account/BittensorRegistration/useBittensorRegistration"
 import { NetworkLogo } from "../Networks/NetworkLogo"
 import { SendFundsAccountsList } from "./SendFundsAccountsList"
 import { useSendFunds } from "./useSendFunds"
@@ -84,14 +85,27 @@ export const SendFundsRecipientPicker = () => {
     )
   }, [compatibleRecipients, search])
 
+  // an own rotating quantum-resistant account can't receive until it is registered
+  const tokenNetworkIds = useMemo(() => (network ? [network.id] : []), [network])
+  const unregisteredAddresses = useUnregisteredRotatingAddresses(
+    compatibleRecipients,
+    tokenNetworkIds,
+  )
+
   // group results by category
   const [ownedAccounts, watchedAccounts, contacts] = useMemo(() => {
     return [
-      matchingAccounts.filter(isAccountOwned),
+      matchingAccounts
+        .filter(isAccountOwned)
+        .map((account) =>
+          unregisteredAddresses.has(account.address)
+            ? { ...account, disabledReason: t("Register on Bittensor first") }
+            : account,
+        ),
       matchingAccounts.filter((a) => a.type === "watch-only"),
       matchingAccounts.filter((a) => a.type === "contact"),
     ]
-  }, [matchingAccounts])
+  }, [matchingAccounts, unregisteredAddresses, t])
 
   const newAddress = useMemo<{
     address: string

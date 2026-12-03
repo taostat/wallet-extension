@@ -21,6 +21,7 @@ import {
 } from "@ui/state"
 
 import { AccountIcon } from "../Account/AccountIcon"
+import { useBittensorRegistration } from "../Account/BittensorRegistration/useBittensorRegistration"
 import { NetworkLogo } from "../Networks/NetworkLogo"
 import { CopyAddressExchangeWarning } from "./CopyAddressExchangeWarning"
 import {
@@ -34,7 +35,9 @@ import { useCopyAddressWizard } from "./useCopyAddressWizard"
 
 export const ChainFormatButton = ({ format }: { format: ChainFormat }) => {
   const { t } = useTranslation()
-  const { setChainId, copySpecific } = useCopyAddressWizard()
+  const { address, setChainId, copySpecific } = useCopyAddressWizard()
+  const registration = useBittensorRegistration(useAccountByAddress(address), format.chainId)
+  const isRegistrationPending = registration === "unregistered" || registration === "unknown"
   const { open: openWarning, isOpen: isWarningOpen, close: closeWarning } = useOpenClose()
 
   const [migratedFormatPicker, setMigratedFormatPicker] = useState<{
@@ -48,14 +51,16 @@ export const ChainFormatButton = ({ format }: { format: ChainFormat }) => {
   }, [format, setChainId])
 
   const handleCopyClick = useCallback(() => {
-    if (format.chainId === null && !isEthereumAddress(format.address)) {
+    // nobody gets an address that can't receive yet: show how to register instead
+    if (isRegistrationPending) setChainId(format.chainId)
+    else if (format.chainId === null && !isEthereumAddress(format.address)) {
       openWarning()
     } else if (isMigratedFormat(format)) {
       setMigratedFormatPicker({ format, mode: "copy" })
     } else {
       copySpecific(format.address, format.chainId)
     }
-  }, [copySpecific, format, openWarning])
+  }, [copySpecific, format, openWarning, isRegistrationPending, setChainId])
 
   const handleWarningContinueClick = useCallback(() => {
     copySpecific(format.address, format.chainId)
@@ -98,9 +103,13 @@ export const ChainFormatButton = ({ format }: { format: ChainFormat }) => {
         <div className="text-fg-secondary truncate text-xs">
           <Tooltip>
             <TooltipTrigger asChild>
-              <div>{shortenAddress(format.address, 10, 10)}</div>
+              <div>
+                {isRegistrationPending
+                  ? t("Register this account first")
+                  : shortenAddress(format.address, 10, 10)}
+              </div>
             </TooltipTrigger>
-            <TooltipContent>{format.address}</TooltipContent>
+            {!isRegistrationPending && <TooltipContent>{format.address}</TooltipContent>}
           </Tooltip>
         </div>
       </div>

@@ -7,6 +7,7 @@ import {
 import { wordlist } from "@scure/bip39/wordlists/english.js"
 
 import type { KeypairCurve } from "../types"
+import { isMlDsaCurve } from "../mldsa/curves"
 import { pbkdf2 } from "../utils"
 
 export const mnemonicToEntropy = (mnemonic: string) => {
@@ -50,6 +51,7 @@ const getSeedDerivationType = (curve: KeypairCurve): SeedDerivationType => {
     case "ecdsa":
       return "substrate"
     case "bittensor-mldsa65":
+    case "bittensor-mldsa65-rotating":
       return "classic"
     case "bitcoin-ecdsa":
     case "bitcoin-ed25519":
@@ -66,7 +68,7 @@ export const entropyToSeed = async (
   curve: KeypairCurve,
   password?: string,
 ) => {
-  if (curve === "bittensor-mldsa65" && entropy.length !== MLDSA_ENTROPY_LENGTH)
+  if (isMlDsaCurve(curve) && entropy.length !== MLDSA_ENTROPY_LENGTH)
     throw new Error("Quantum-resistant accounts require a 24-word recovery phrase")
 
   const type = getSeedDerivationType(curve)

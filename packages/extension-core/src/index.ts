@@ -33,6 +33,8 @@ export { runActionOnTrees } from "./domains/accounts/helpers.catalog"
 
 export { SitesAuthorizedStore } from "./domains/sitesAuthorised/store"
 
+export { BITTENSOR_NETWORK_IDS, isBittensorNetworkId } from "./domains/bittensor/constants"
+
 export { isDecryptRequest } from "./util/isDecryptRequest"
 
 export { fetchFromCoingecko } from "./util/coingecko/fetchFromCoingecko"

@@ -21,6 +21,8 @@ type StakeAccountPickerProps = {
   onCloseClick?: () => void
   onAddressSelected: (address: Address) => void
   containerId: string
+  /** only offer the accounts it accepts */
+  filter?: (account: Account) => boolean
 }
 
 export const StakeAccountPicker = ({
@@ -31,6 +33,7 @@ export const StakeAccountPicker = ({
   onAddressSelected,
   onBackClick,
   onCloseClick,
+  filter,
 }: StakeAccountPickerProps) => {
   const { t } = useTranslation()
   const [search, setSearch] = useState("")
@@ -51,8 +54,9 @@ export const StakeAccountPicker = ({
         .filter((account) => {
           const genesisHash = getAccountGenesisHash(account)
           return !genesisHash || genesisHash === chain?.genesisHash
-        }),
-    [allAccounts, chain, search, token],
+        })
+        .filter((account) => !filter || filter(account)),
+    [allAccounts, chain, search, token, filter],
   )
 
   const handleSelect = useCallback(

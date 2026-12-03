@@ -2,6 +2,7 @@ import { Account, isAccountAddressEthereum } from "extension-core"
 import { FC, Fragment, useCallback, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import { useUnregisteredRotatingAddresses } from "../Account/BittensorRegistration/useBittensorRegistration"
 import { ConnectAccountToggleButtonRow } from "./ConnectAccountToggleButtonRow"
 
 const AccountSeparator = () => <div className="bg-secondary mx-3 h-px"></div>
@@ -26,6 +27,11 @@ export const ConnectedAccountsPolkadot: FC<{
     [activeAccounts, enableEvmAccounts],
   )
 
+  // a rotating quantum-resistant account can't sign until it is registered on a Bittensor network
+  const unregisteredAddresses = useUnregisteredRotatingAddresses(
+    useMemo(() => activeAccounts.map(([acc]) => acc), [activeAccounts]),
+  )
+
   const handleAccountToggle = useCallback(
     (address: string) => {
       const isActive = activeAccounts.find(([acc]) => acc.address === address)?.[1] ?? false
@@ -43,8 +49,12 @@ export const ConnectedAccountsPolkadot: FC<{
   }, [onUpdateAccounts])
 
   const handleConnectAllClick = useCallback(() => {
-    onUpdateAccounts(displayedAccounts.map(([a]) => a.address))
-  }, [displayedAccounts, onUpdateAccounts])
+    onUpdateAccounts(
+      displayedAccounts
+        .filter(([a, isConnected]) => isConnected || !unregisteredAddresses.has(a.address))
+        .map(([a]) => a.address),
+    )
+  }, [displayedAccounts, onUpdateAccounts, unregisteredAddresses])
 
   return (
     <>
@@ -73,6 +83,11 @@ export const ConnectedAccountsPolkadot: FC<{
           <ConnectAccountToggleButtonRow
             account={acc}
             checked={isConnected}
+            disabledReason={
+              !isConnected && unregisteredAddresses.has(acc.address)
+                ? t("Register on Bittensor first")
+                : undefined
+            }
             onClick={() => handleAccountToggle(acc.address)}
           />
         </Fragment>

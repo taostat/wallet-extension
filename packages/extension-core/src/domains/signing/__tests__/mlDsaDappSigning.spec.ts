@@ -136,6 +136,7 @@ describe("dapp signing with quantum-resistant accounts", () => {
     expect(signWithMlDsaAccount).toHaveBeenCalledWith(
       "bittensor-testnet",
       expect.any(TypeRegistry),
+      undefined,
       payload,
     )
     expect(watchSubstrateTransaction).toHaveBeenCalledWith(

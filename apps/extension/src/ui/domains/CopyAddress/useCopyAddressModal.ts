@@ -1,10 +1,11 @@
 import { bind } from "@react-rxjs/core"
-import { detectAddressEncoding, encodeAnyAddress } from "@taostats-wallet/crypto"
+import { detectAddressEncoding, encodeAnyAddress, normalizeAddress } from "@taostats-wallet/crypto"
+import { isAccountBittensorMlDsaRotating } from "extension-core"
 import { useCallback } from "react"
 import { BehaviorSubject } from "rxjs"
 
 import { useGlobalOpenClose } from "@taostats/hooks/useGlobalOpenClose"
-import { useNetworksMapById } from "@ui/state"
+import { useAccountsMap, useNetworksMapById } from "@ui/state"
 import { copyAddress } from "@ui/util/copyAddress"
 
 import { CopyAddressWizardInputs } from "./types"
@@ -20,12 +21,18 @@ const [useCopyAddressInputs] = bind(copyAddressInputs$)
 export const useCopyAddressModal = () => {
   const { open: innerOpen, close, isOpen } = useGlobalOpenClose("copyAddressModal")
   const chainsMap = useNetworksMapById({ platform: "polkadot" })
+  const accountsMap = useAccountsMap()
   const inputs = useCopyAddressInputs()
 
   const open = useCallback(
     (opts: CopyAddressWizardInputs = {}) => {
+      // a rotating account must be registered before it can receive, so the wizard checks that first
+      const mustCheckRegistration =
+        !!opts.address &&
+        isAccountBittensorMlDsaRotating(accountsMap[normalizeAddress(opts.address)])
+
       // skip wizard if we have all information we need, unless qr is explicitely requested
-      if (opts?.address && !opts.qr) {
+      if (opts?.address && !opts.qr && !mustCheckRegistration) {
         const onQrClick = opts && opts.qr !== false ? () => open({ ...opts, qr: true }) : undefined
 
         if (!opts.address) return
@@ -52,7 +59,7 @@ export const useCopyAddressModal = () => {
       setCopyAddressInputs(opts)
       innerOpen()
     },
-    [chainsMap, innerOpen],
+    [accountsMap, chainsMap, innerOpen],
   )
 
   return {

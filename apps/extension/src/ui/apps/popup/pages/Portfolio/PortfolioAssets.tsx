@@ -7,6 +7,7 @@ import { Button } from "taostats-ui"
 
 import { SuspenseTracker } from "@taostats/components/SuspenseTracker"
 import { api } from "@ui/api"
+import { BittensorRegisterBanner } from "@ui/domains/Account/BittensorRegistration/BittensorRegisterBanner"
 import { DashboardAssetsTable } from "@ui/domains/Portfolio/AssetsTable"
 import { DashboardPortfolioHeader } from "@ui/domains/Portfolio/DashboardPortfolioHeader"
 import { PortfolioToolbarTokens } from "@ui/domains/Portfolio/PortfolioToolbarTokens"
@@ -75,6 +76,7 @@ export const PortfolioAssets = () => {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const matchTokens = useMatch("/portfolio/tokens")
+  const { selectedAccount } = usePortfolioNavigation()
 
   const handleBack = useCallback(() => {
     navigate("/portfolio")
@@ -84,10 +86,11 @@ export const PortfolioAssets = () => {
     <div className="flex flex-col gap-3">
       <DashboardPortfolioHeader variant="popup" onBack={handleBack} />
       {!!matchTokens && <div className="border-primary w-full border-b" aria-hidden />}
+      <BittensorRegisterBanner account={selectedAccount} className="mx-2" />
       <Suspense fallback={<SuspenseTracker name="PortfolioAssets.TabContent" />}>
         {!!matchTokens && (
           <>
-            <div className="px-2 w-full overflow-hidden">
+            <div className="w-full overflow-hidden px-2">
               <Suspense fallback={<SuspenseTracker name="PortfolioAssets.Toolbar" />}>
                 <PortfolioToolbarTokens />
               </Suspense>

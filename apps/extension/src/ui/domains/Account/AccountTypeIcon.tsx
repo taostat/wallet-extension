@@ -23,7 +23,12 @@ export const AccountTypeIcon: FC<AccountTypeIconProps> = ({ account, showLinked,
     const { type } = account
 
     if (isAccountBittensorMlDsa(account))
-      return [Atom01, t("Quantum-resistant account (Bittensor only)")]
+      return [
+        Atom01,
+        account.curve === "bittensor-mldsa65-rotating"
+          ? t("Quantum-resistant account, rotating keys (Bittensor only)")
+          : t("Quantum-resistant account (Bittensor only)"),
+      ]
 
     if (!!showLinked && type === "keypair") return [Link01, t("Local account")]
     if (["ledger-ethereum", "ledger-polkadot", "ledger-solana"].includes(type))

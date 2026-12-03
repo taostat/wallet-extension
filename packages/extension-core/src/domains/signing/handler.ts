@@ -177,13 +177,13 @@ export default class SigningHandler extends ExtensionHandler {
     const chain = await chaindataProvider.getNetworkByGenesisHash(genesisHash)
     if (!chain || !isBittensorNetworkId(chain.id)) throw new Error(MLDSA_NETWORK_ERROR)
 
-    const { registry } = await getTypeRegistry(
+    const { registry, metadataRpc } = await getTypeRegistry(
       genesisHash,
       payload.specVersion,
       payload.signedExtensions,
     )
 
-    const result = await signWithMlDsaAccount(chain.id, registry, payload)
+    const result = await signWithMlDsaAccount(chain.id, registry, metadataRpc, payload)
     if (!result.ok) {
       if (result.val === "Unauthorised") reject(new Error(result.val))
       else if (typeof result.val === "string") throw new Error(result.val)

@@ -1,14 +1,17 @@
 // Signing with Bittensor quantum-resistant (ML-DSA-65) accounts.
 // Adapted from Talisman Wallet (GPL-3.0)
 import { TypeRegistry } from "@polkadot/types"
-import { SignerPayloadJSON } from "@polkadot/types/types"
-import { compactFromU8a, u8aToHex } from "@polkadot/util"
+import { Codec, SignerPayloadJSON } from "@polkadot/types/types"
+import { u8aToHex } from "@polkadot/util"
 import { xxhashAsU8a } from "@polkadot/util-crypto"
 import {
   blake2b256,
   findFixedMlDsaKeyIndex,
   getFixedMlDsaKey,
+  getRotatingMlDsaKey,
   MLDSA_FIXED_PROFILE,
+  MlDsaKey,
+  MlDsaProfile,
   signMlDsaTransaction,
 } from "@taostats-wallet/crypto"
 import {
@@ -30,16 +33,30 @@ export const MLDSA_UNSUPPORTED_RUNTIME_ERROR =
   "This network does not accept quantum-resistant accounts"
 export const MLDSA_DISABLED_ERROR = "Quantum-resistant accounts are switched off on this network"
 
-/** Whether the runtime's metadata says it accepts fixed-key ML-DSA-65 accounts */
-export const acceptsFixedMlDsaAccounts = (registry: TypeRegistry) => {
+/** Whether the runtime's metadata says it accepts ML-DSA-65 accounts of `profile` */
+export const acceptsMlDsaProfile = (registry: TypeRegistry, profile: MlDsaProfile) => {
   const pallet = registry.metadata.pallets.find(({ name }) => name.eq("HashedAccounts"))
   const constant = pallet?.constants.find(({ name }) => name.eq("MldsaAccountProfiles"))
   if (!constant) return false
 
-  // a SCALE Vec<u8>: compact length, then the profile ids
-  const encoded = constant.value.toU8a(true)
-  const [offset, length] = compactFromU8a(encoded)
-  return encoded.subarray(offset, offset + length.toNumber()).includes(MLDSA_FIXED_PROFILE)
+  // `[u8; N]` today, maybe `Vec<u8>` later: both decode to the profile ids, with no length prefix
+  const profiles = registry.createTypeUnsafe<Codec & Uint8Array>(
+    registry.createLookupType(constant.type),
+    [constant.value],
+  )
+  return Array.from(profiles).includes(profile)
+}
+
+/** The key that signs: a fixed account's only key, or a rotating account's key of `generation` */
+const getMlDsaSigningKey = (
+  master: Uint8Array,
+  profile: MlDsaProfile,
+  generation: bigint | undefined,
+): MlDsaKey => {
+  if (profile === MLDSA_FIXED_PROFILE)
+    return getFixedMlDsaKey(master, findFixedMlDsaKeyIndex(master))
+  if (generation === undefined) throw new Error("Missing the key generation of a rotating account")
+  return getRotatingMlDsaKey(master, generation)
 }
 
 /** Storage key of `AdminUtils.HashedAccountsEnabled`, the switch governance can turn off */
@@ -56,10 +73,12 @@ export const signMlDsaExtrinsic = (
   registry: TypeRegistry,
   payload: SignerPayloadJSON,
   master: Uint8Array,
+  profile: MlDsaProfile = MLDSA_FIXED_PROFILE,
+  generation?: bigint,
 ): SignedExtrinsic => {
-  if (!acceptsFixedMlDsaAccounts(registry)) throw new Error(MLDSA_UNSUPPORTED_RUNTIME_ERROR)
+  if (!acceptsMlDsaProfile(registry, profile)) throw new Error(MLDSA_UNSUPPORTED_RUNTIME_ERROR)
 
-  const key = getFixedMlDsaKey(master, findFixedMlDsaKeyIndex(master))
+  const key = getMlDsaSigningKey(master, profile, generation)
   try {
     const proof = signMlDsaTransaction(key, getSigningPayloadBytes(registry, payload))
     const signedTransaction = createMlDsaTx(proof, getExtrinsicExtraAndCall(registry, payload))

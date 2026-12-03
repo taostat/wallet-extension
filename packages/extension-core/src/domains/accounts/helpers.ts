@@ -139,6 +139,7 @@ export const getDerivationPathForCurve = (curve: KeypairCurve, accountIndex?: nu
 
     // one account per recovery phrase
     case "bittensor-mldsa65":
+    case "bittensor-mldsa65-rotating":
       return ""
 
     default:

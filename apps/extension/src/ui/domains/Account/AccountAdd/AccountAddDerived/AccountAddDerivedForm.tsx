@@ -1,6 +1,11 @@
 import { yupResolver } from "@hookform/resolvers/yup"
 import { useQuery } from "@tanstack/react-query"
-import { AccountPlatform, isValidDerivationPath, KeypairCurve } from "@taostats-wallet/crypto"
+import {
+  AccountPlatform,
+  isMlDsaCurve,
+  isValidDerivationPath,
+  KeypairCurve,
+} from "@taostats-wallet/crypto"
 import { classNames } from "@taostats-wallet/util"
 import { ArrowRight } from "@untitledui/icons/ArrowRight"
 import {
@@ -10,7 +15,7 @@ import {
   SUPPORTED_ACCOUNT_PLATFORMS,
 } from "extension-core"
 import { log } from "extension-shared"
-import { FC, PropsWithChildren, useCallback, useEffect, useMemo } from "react"
+import { FC, PropsWithChildren, useCallback, useEffect, useMemo, useState } from "react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { useSearchParams } from "react-router-dom"
@@ -36,13 +41,15 @@ import {
 } from "@ui/apps/dashboard/routes/Settings/Mnemonics/MnemonicCreateModal"
 import { AccountIcon } from "@ui/domains/Account/AccountIcon"
 import { AccountPlatformSelector } from "@ui/domains/Account/AccountPlatformSelector"
+import {
+  QuantumResistantCurve,
+  QuantumResistantKeyTypeSelector,
+} from "@ui/domains/Account/QuantumResistantKeyTypeSelector"
 import { useAccounts, useMnemonics } from "@ui/state"
 
 import { BackToAddAccountButton } from "../BackToAddAccountButton"
 import { AccountAddPageProps } from "../types"
 import { AccountAddMnemonicDropdown } from "./AccountAddMnemonicDropdown"
-
-const QUANTUM_RESISTANT_CURVE: KeypairCurve = "bittensor-mldsa65"
 
 const useNextAvailableDerivationPath = (mnemonicId: string | null, curve: KeypairCurve) => {
   return useQuery({
@@ -112,7 +119,11 @@ const AccountAddDerivedFormInner: FC<AccountAddPageProps> = ({ onSuccess }) => {
   }, [params])
 
   // quantum-resistant (ML-DSA-65) Bittensor account: one per 24-word phrase, no derivation path
-  const isQuantumResistant = params.get("curve") === QUANTUM_RESISTANT_CURVE
+  const curveParam = params.get("curve") as KeypairCurve | null
+  const isQuantumResistant = !!curveParam && isMlDsaCurve(curveParam)
+  const [quantumResistantCurve, setQuantumResistantCurve] = useState<QuantumResistantCurve>(
+    curveParam === "bittensor-mldsa65-rotating" ? curveParam : "bittensor-mldsa65",
+  )
 
   const mnemonics = useMnemonics()
   const allAccounts = useAccounts()
@@ -139,12 +150,15 @@ const AccountAddDerivedFormInner: FC<AccountAddPageProps> = ({ onSuccess }) => {
                 type: "mnemonicId",
                 mnemonicId,
                 derivationPath: "",
-                curve: QUANTUM_RESISTANT_CURVE,
+                curve: quantumResistantCurve,
               })
               if (allAccounts.some((a) => a.address === address))
                 return ctx.createError({
                   path: "mnemonicId",
-                  message: t("This recovery phrase already has a quantum-resistant account."),
+                  message:
+                    quantumResistantCurve === "bittensor-mldsa65-rotating"
+                      ? t("This recovery phrase already has a rotating quantum-resistant account.")
+                      : t("This recovery phrase already has a standard quantum-resistant account."),
                 })
               return true
             } catch (err) {
@@ -180,7 +194,7 @@ const AccountAddDerivedFormInner: FC<AccountAddPageProps> = ({ onSuccess }) => {
           }
           return true
         }),
-    [accountNames, t, allAccounts, isQuantumResistant],
+    [accountNames, t, allAccounts, isQuantumResistant, quantumResistantCurve],
   )
 
   type FormData = yup.InferType<typeof schema>
@@ -191,6 +205,7 @@ const AccountAddDerivedFormInner: FC<AccountAddPageProps> = ({ onSuccess }) => {
     setValue,
     setFocus,
     watch,
+    trigger,
     formState: { errors, isValid, isSubmitting },
   } = useForm<FormData>({
     mode: "onChange",
@@ -207,7 +222,7 @@ const AccountAddDerivedFormInner: FC<AccountAddPageProps> = ({ onSuccess }) => {
   const submit = useCallback(
     async ({ name, platform, mnemonicId, derivationPath }: FormData) => {
       const curve = isQuantumResistant
-        ? QUANTUM_RESISTANT_CURVE
+        ? quantumResistantCurve
         : getDefaultCurveForAccountPlatform(platform)
 
       const mnemonicOptions =
@@ -262,7 +277,7 @@ const AccountAddDerivedFormInner: FC<AccountAddPageProps> = ({ onSuccess }) => {
         })
       }
     },
-    [generateMnemonic, onSuccess, t, isQuantumResistant],
+    [generateMnemonic, onSuccess, t, isQuantumResistant, quantumResistantCurve],
   )
 
   const handlePlatformChange = useCallback(
@@ -272,6 +287,11 @@ const AccountAddDerivedFormInner: FC<AccountAddPageProps> = ({ onSuccess }) => {
     },
     [setFocus, setValue],
   )
+
+  // the schema checks the phrase against the key type: check again once it uses the new one
+  useEffect(() => {
+    if (isQuantumResistant) trigger()
+  }, [isQuantumResistant, quantumResistantCurve, trigger])
 
   const handleMnemonicChange = useCallback(
     (mnemonicId: string | null) => {
@@ -283,8 +303,8 @@ const AccountAddDerivedFormInner: FC<AccountAddPageProps> = ({ onSuccess }) => {
   const { platform, mnemonicId, isCustomDerivationPath, derivationPath } = watch()
   const curve = useMemo(
     () =>
-      isQuantumResistant ? QUANTUM_RESISTANT_CURVE : getDefaultCurveForAccountPlatform(platform),
-    [isQuantumResistant, platform],
+      isQuantumResistant ? quantumResistantCurve : getDefaultCurveForAccountPlatform(platform),
+    [isQuantumResistant, quantumResistantCurve, platform],
   )
 
   const { data: nextDerivationPath } = useNextAvailableDerivationPath(mnemonicId, curve)
@@ -319,6 +339,12 @@ const AccountAddDerivedFormInner: FC<AccountAddPageProps> = ({ onSuccess }) => {
             platform ? "opacity-100" : "opacity-0",
           )}
         >
+          {isQuantumResistant && (
+            <QuantumResistantKeyTypeSelector
+              value={quantumResistantCurve}
+              onChange={setQuantumResistantCurve}
+            />
+          )}
           {!!mnemonics.length && (
             <div className="flex flex-col gap-2">
               <AccountAddMnemonicDropdown

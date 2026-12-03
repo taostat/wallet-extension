@@ -5,7 +5,11 @@ import { gunzipSync } from "node:zlib"
 import { Metadata, TypeRegistry } from "@polkadot/types"
 import { SignerPayloadJSON } from "@polkadot/types/types"
 import { hexToU8a, u8aToHex } from "@polkadot/util"
-import { verifyMlDsaTransaction } from "@taostats-wallet/crypto"
+import {
+  MLDSA_FIXED_PROFILE,
+  MLDSA_ROTATING_PROFILE,
+  verifyMlDsaTransaction,
+} from "@taostats-wallet/crypto"
 import {
   getSigningPayloadBytes,
   MLDSA_PROOF_LENGTH,
@@ -13,7 +17,7 @@ import {
 } from "@taostats-wallet/sapi"
 import { describe, expect, it } from "vitest"
 
-import { acceptsFixedMlDsaAccounts, signMlDsaExtrinsic } from "../signMlDsaExtrinsic"
+import { acceptsMlDsaProfile, signMlDsaExtrinsic } from "../signMlDsaExtrinsic"
 
 // A transfer from a fixed ML-DSA-65 account, accepted on Bittensor testnet (spec 498), and that
 // runtime's metadata. Both from Talisman Wallet.
@@ -53,8 +57,9 @@ describe("signMlDsaExtrinsic", () => {
     ).toBe(true)
   })
 
-  it("reads that the runtime accepts fixed-key accounts", () => {
-    expect(acceptsFixedMlDsaAccounts(registry)).toBe(true)
+  it("reads that the runtime accepts fixed and rotating accounts", () => {
+    expect(acceptsMlDsaProfile(registry, MLDSA_FIXED_PROFILE)).toBe(true)
+    expect(acceptsMlDsaProfile(registry, MLDSA_ROTATING_PROFILE)).toBe(true)
   })
 
   it("assembles an extrinsic shaped like the accepted one, with a proof of the signer", () => {
@@ -79,5 +84,23 @@ describe("signMlDsaExtrinsic", () => {
     const master = MASTER.slice()
     signMlDsaExtrinsic(registry, fixture.payload, master)
     expect(master).toEqual(MASTER)
+  })
+
+  it("signs with a rotating account's key of the given generation", () => {
+    const signed = signMlDsaExtrinsic(registry, fixture.payload, MASTER, MLDSA_ROTATING_PROFILE, 3n)
+    const proof = hexToU8a(signed.signedTransaction).subarray(PROOF_START, PROOF_END)
+
+    // header: account id (32) ‖ version ‖ profile ‖ generation (u64 LE)
+    expect(proof[33]).toBe(MLDSA_ROTATING_PROFILE)
+    expect(new DataView(proof.buffer, proof.byteOffset + 34, 8).getBigUint64(0, true)).toBe(3n)
+    expect(verifyMlDsaTransaction(proof, getSigningPayloadBytes(registry, fixture.payload))).toBe(
+      true,
+    )
+  })
+
+  it("refuses to sign for a rotating account without its generation", () => {
+    expect(() =>
+      signMlDsaExtrinsic(registry, fixture.payload, MASTER, MLDSA_ROTATING_PROFILE),
+    ).toThrow("key generation")
   })
 })

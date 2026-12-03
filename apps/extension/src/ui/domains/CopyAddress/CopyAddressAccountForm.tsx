@@ -8,6 +8,7 @@ import {
   Account,
   getAccountGenesisHash,
   isAccountAddressSs58,
+  isAccountBittensorMlDsaRotating,
   isAccountCompatibleWithNetwork,
 } from "extension-core"
 import { FC, PropsWithChildren, ReactNode, useCallback, useMemo, useState } from "react"
@@ -97,7 +98,9 @@ const AccountRow: FC<AccountRowProps> = ({ account, selected }) => {
               {shortenAddress(formatted, 10, 10)}
             </div>
           </TooltipTrigger>
-          <TooltipContent>{formatted}</TooltipContent>
+          {!isAccountBittensorMlDsaRotating(account) && (
+            <TooltipContent>{formatted}</TooltipContent>
+          )}
         </Tooltip>
       </div>
       <div className="flex gap-3">

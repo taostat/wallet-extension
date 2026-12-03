@@ -11,14 +11,18 @@ export const ConnectAccountToggleButtonRow: FC<{
   account: Account
   showAddress?: boolean
   checked?: boolean
+  /** why the account can't be connected yet */
+  disabledReason?: string
   onClick?: () => void
-}> = ({ account, checked: isConnected, onClick }) => (
+}> = ({ account, checked: isConnected, disabledReason, onClick }) => (
   <button
     type="button"
     onClick={onClick}
+    disabled={!!disabledReason}
     className={classNames(
       "hover:bg-secondary flex h-12 w-full shrink-0 items-center gap-3 px-3",
       !isConnected && "text-fg-secondary",
+      disabledReason && "cursor-not-allowed opacity-50 hover:bg-transparent",
     )}
   >
     <AccountIcon
@@ -48,6 +52,7 @@ export const ConnectAccountToggleButtonRow: FC<{
     </div>
     <AccountTypeIcon account={account} className="text-fg-brand" />
     <div className="grow"></div>
+    {disabledReason && <span className="text-fg-secondary shrink-0 text-xs">{disabledReason}</span>}
     <div
       className={classNames(
         "mx-1 h-2 w-2 shrink-0 rounded-full",

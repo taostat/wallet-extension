@@ -18,7 +18,7 @@ import { getTypeRegistry } from "../../util/getTypeRegistry"
 import { keyringStore } from "../keyring/store"
 import { withPjsKeyringPair } from "../keyring/withPjsKeyringPair"
 import { SignedExtrinsic } from "../signing/signMlDsaExtrinsic"
-import { signWithMlDsaAccount } from "../signing/signWithMlDsaAccount"
+import { signWithMlDsaAccount, SignWithMlDsaAccountOptions } from "../signing/signWithMlDsaAccount"
 import {
   deferTransactionExplorerLink,
   dismissTransaction,
@@ -70,12 +70,16 @@ export class SubHandler extends ExtensionHandler {
   private signExtrinsic = async (
     chain: DotNetwork,
     registry: TypeRegistry,
+    metadataRpc: `0x${string}` | undefined,
     payload: SignerPayloadJSON,
+    mlDsaOptions?: SignWithMlDsaAccountOptions,
   ): Promise<SignedExtrinsic> => {
     const account = await keyringStore.getAccount(payload.address)
 
     if (isAccountBittensorMlDsa(account))
-      return (await signWithMlDsaAccount(chain.id, registry, payload)).unwrap()
+      return (
+        await signWithMlDsaAccount(chain.id, registry, metadataRpc, payload, mlDsaOptions)
+      ).unwrap()
 
     const signature = (await this.signWithKeypair(chain, registry, payload)).unwrap()
     return assembleExtrinsic(registry, payload, signature)
@@ -89,7 +93,7 @@ export class SubHandler extends ExtensionHandler {
     const chain = await chaindataProvider.getNetworkByGenesisHash(payload.genesisHash)
     if (!chain) throw new Error(`Chain not found for genesis hash ${payload.genesisHash}`)
 
-    const { registry } = await getTypeRegistry(
+    const { registry, metadataRpc } = await getTypeRegistry(
       payload.genesisHash,
       payload.specVersion,
       payload.signedExtensions,
@@ -97,7 +101,7 @@ export class SubHandler extends ExtensionHandler {
 
     const signed = signature
       ? assembleExtrinsic(registry, payload, signature)
-      : await this.signExtrinsic(chain, registry, payload)
+      : await this.signExtrinsic(chain, registry, metadataRpc, payload)
     const { hash } = signed
 
     await watchSubstrateTransaction(chain, registry, payload, signed.signature, {
@@ -237,7 +241,9 @@ export class SubHandler extends ExtensionHandler {
         nonce: toPjsHex(BigInt(payload.nonce) + 1n),
       }
 
-      const innerTx = await this.signExtrinsic(chain, registry, innerPayload)
+      const innerTx = await this.signExtrinsic(chain, registry, metadataRpc, innerPayload, {
+        isShieldedInner: true,
+      })
       const signedInnerHash = innerTx.hash
 
       // fetch MevShield next key from chain storage
@@ -298,7 +304,7 @@ export class SubHandler extends ExtensionHandler {
       }
 
       // sign the outer tx payload
-      const outerTx = await this.signExtrinsic(chain, registry, outerPayload)
+      const outerTx = await this.signExtrinsic(chain, registry, metadataRpc, outerPayload)
       const signedOuterHash = outerTx.hash
 
       // watch execution of both transactions (both should appear in tx history)
@@ -354,7 +360,7 @@ export class SubHandler extends ExtensionHandler {
         signedInnerHash = innerTx.hash.toHex()
         signedInnerTxHexToSubmit = signedInnerTxHex
       } else {
-        const innerTx = await this.signExtrinsic(chain, registry, innerPayload)
+        const innerTx = await this.signExtrinsic(chain, registry, metadataRpc, innerPayload)
 
         signatureInner = innerTx.signature
         signedInnerHash = innerTx.hash

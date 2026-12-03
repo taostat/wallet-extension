@@ -13,6 +13,7 @@ export type SendFundsAccount = {
   name?: string
   genesisHash?: `0x${string}` | null
   balance?: Balance
+  disabledReason?: string
 }
 
 type SendFundsAccountsListProps = {
@@ -90,7 +91,7 @@ export const SendFundsAccountsList: FC<SendFundsAccountsListProps> = ({
           onClick={handleAccountClick(account.address)}
           showBalances={showBalances}
           token={token}
-          disabled={!allowZeroBalance && account.disabled}
+          disabled={!!account.disabledReason || (!allowZeroBalance && account.disabled)}
         />
       ))}
       {!accounts?.length && (

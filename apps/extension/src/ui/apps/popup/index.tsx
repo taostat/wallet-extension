@@ -14,6 +14,7 @@ import { api } from "@ui/api"
 import { AccountExportModal } from "@ui/domains/Account/AccountExportModal"
 import { AccountRemoveModal } from "@ui/domains/Account/AccountRemoveModal"
 import { AccountRenameModal } from "@ui/domains/Account/AccountRenameModal"
+import { BittensorRegisterModal } from "@ui/domains/Account/BittensorRegistration/BittensorRegisterModal"
 import { CopyAddressModal } from "@ui/domains/CopyAddress"
 import { CrossChainOrderTrackers } from "@ui/domains/CrossChain/CrossChainOrderTrackers"
 import { CrossChainSellModal } from "@ui/domains/CrossChain/CrossChainSellModal"
@@ -86,6 +87,7 @@ const Popup = () => {
         <StakeModal />
         <BittensorStakeModal />
         <BittensorClaimSettingsModal />
+        <BittensorRegisterModal />
         <CopyAddressModal />
         <CrossChainSellModal />
         <CrossChainOrderTrackers />

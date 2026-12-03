@@ -22,6 +22,8 @@ type AccountRowAccount = {
   genesisHash?: `0x${string}` | null
   balance?: Balance | undefined
   total?: number
+  /** shown in place of the address of an account that can't be picked */
+  disabledReason?: string
 }
 
 type AccountRowProps = {
@@ -87,7 +89,11 @@ export const AccountRow = ({
             </div>
             <AccountTypeIcon account={walletAccount} className="text-fg-brand" />
           </div>
-          <Address className="text-fg-secondary text-xs" address={displayAddress} />
+          {account.disabledReason ? (
+            <div className="text-fg-secondary text-xs">{account.disabledReason}</div>
+          ) : (
+            <Address className="text-fg-secondary text-xs" address={displayAddress} />
+          )}
         </div>
         {selected && <CheckCircle className="ml-1.5 inline shrink-0" />}
         {onClear && (

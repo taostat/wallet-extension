@@ -14,6 +14,8 @@ export {
   isAccountLedgerPolkadotLegacy,
   isAccountBitcoin,
   isAccountBittensorMlDsa,
+  isAccountBittensorMlDsaRotating,
+  getAccountMlDsaProfile,
   isAccountNotContact,
   getAccountGenesisHash,
   getAccountSignetUrl,

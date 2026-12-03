@@ -7,6 +7,8 @@ import {
   entropyToMnemonic,
   entropyToSeed,
   getPublicKeyFromSecret,
+  getRotatingMlDsaDescriptor,
+  hex,
   isAddressEqual,
   isValidMnemonic,
   KeypairCurve,
@@ -309,6 +311,7 @@ export class Keyring {
       mnemonicId,
       derivationPath,
       createdAt: Date.now(),
+      ...getMlDsaDescriptorField(curve, pair.secretKey),
     }
 
     this.#data.accounts.push(account)
@@ -335,6 +338,7 @@ export class Keyring {
       address: normalizeAddress(address),
       secretKey: await encryptData(secretKey, password),
       createdAt: Date.now(),
+      ...getMlDsaDescriptorField(curve, secretKey),
     }
 
     this.#data.accounts.push(account)
@@ -372,6 +376,12 @@ export class Keyring {
     return pair.address
   }
 }
+
+/** A rotating account keeps its descriptor, which it registers with and its receiving address encodes */
+const getMlDsaDescriptorField = (curve: KeypairCurve, secretKey: Uint8Array) =>
+  curve === "bittensor-mldsa65-rotating"
+    ? { mlDsaDescriptor: `0x${hex.encode(getRotatingMlDsaDescriptor(secretKey))}` as const }
+    : {}
 
 const oneWayHash = (bytes: Uint8Array | string) => {
   if (typeof bytes === "string") bytes = utf8.decode(bytes)
