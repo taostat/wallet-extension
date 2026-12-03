@@ -1,4 +1,4 @@
-import { randomBytes } from "@noble/hashes/utils"
+import { randomBytes } from "@noble/hashes/utils.js"
 import { getPublicKey, HDKD, secretFromSeed } from "micro-sr25519"
 
 import type { Keypair } from "../types"

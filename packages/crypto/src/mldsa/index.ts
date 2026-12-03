@@ -3,11 +3,11 @@
 // Ported from Talisman Wallet (GPL-3.0)
 // Spec: RaoFoundation/subtensor docs/design/ml-dsa-accounts-spec.md
 // Reference implementation: RaoFoundation/subtensor sdk/bittensor-core/src/keys/mldsa.rs
-import { ed25519, RistrettoPoint } from "@noble/curves/ed25519"
-import { blake2b } from "@noble/hashes/blake2"
-import { hkdf } from "@noble/hashes/hkdf"
-import { sha512 } from "@noble/hashes/sha2"
-import { shake256 } from "@noble/hashes/sha3"
+import { ed25519, ristretto255 } from "@noble/curves/ed25519.js"
+import { blake2b } from "@noble/hashes/blake2.js"
+import { hkdf } from "@noble/hashes/hkdf.js"
+import { sha512 } from "@noble/hashes/sha2.js"
+import { shake256 } from "@noble/hashes/sha3.js"
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js"
 import { u64 } from "scale-ts"
 
@@ -88,7 +88,7 @@ const decodesAsPoint = (decode: () => unknown) => {
 // so that a classical signature can never authorise a quantum-resistant account.
 const isLegacyPublicKey = (accountId: Uint8Array) =>
   decodesAsPoint(() => ed25519.Point.fromBytes(accountId, true)) ||
-  decodesAsPoint(() => RistrettoPoint.fromBytes(accountId))
+  decodesAsPoint(() => ristretto255.Point.fromBytes(accountId))
 
 export type MlDsaKey = {
   profile: MlDsaProfile

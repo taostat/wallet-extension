@@ -9,7 +9,7 @@
  */
 
 import { gcm } from "@noble/ciphers/aes.js"
-import { argon2id } from "@noble/hashes/argon2"
+import { argon2id } from "@noble/hashes/argon2.js"
 
 export const TAOSTATS_APP_IMPORT_PREFIX = "taostats-app-import:1:"
 export const TAOSTATS_APP_IMPORT_TTL_MS = 5 * 60 * 1000

@@ -1,4 +1,4 @@
-import { wordlist } from "@scure/bip39/wordlists/english"
+import { wordlist } from "@scure/bip39/wordlists/english.js"
 import { classNames } from "@taostats-wallet/util"
 import { ChevronLeft } from "@untitledui/icons/ChevronLeft"
 import { FC, useCallback, useMemo, useState } from "react"
