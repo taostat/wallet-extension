@@ -4,7 +4,7 @@ import { encodeAddressSs58, encodeAnyAddress, normalizeAddress } from "@taostats
 import { classNames } from "@taostats-wallet/util"
 import { Copy01 } from "@untitledui/icons/Copy01"
 import { LinkExternal01 } from "@untitledui/icons/LinkExternal01"
-import { getAccountGenesisHash, getAccountSignetUrl } from "extension-core"
+import { getAccountGenesisHash } from "extension-core"
 import { FC, useCallback, useMemo } from "react"
 import { useTranslation } from "react-i18next"
 import { Tooltip, TooltipContent, TooltipTrigger } from "taostats-ui"
@@ -120,11 +120,7 @@ export const AddressDisplay: FC<AddressDisplayProps> = ({ address, networkId, cl
           genesisHash={getAccountGenesisHash(account)}
         />
         <div className="leading-base grow truncate">{text}</div>
-        <AccountTypeIcon
-          type={account?.type}
-          className="text-fg-brand"
-          signetUrl={getAccountSignetUrl(account)}
-        />
+        <AccountTypeIcon account={account} className="text-fg-brand" />
         {blockExplorerUrl ? (
           <a
             href={blockExplorerUrl}

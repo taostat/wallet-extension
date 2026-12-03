@@ -77,7 +77,7 @@ describe("Signing requests store", () => {
     expect(windowManager.popupOpen).toBeCalled()
   })
 
-  test("refuses dapp requests for quantum-resistant accounts before any popup", async () => {
+  test("refuses message signing for quantum-resistant accounts before any popup", async () => {
     const keyring = Keyring.create()
     const account = await keyring.addAccountDerive(
       {
@@ -94,14 +94,14 @@ describe("Signing requests store", () => {
     const countBefore = requestStore.getCounts().get("substrate-sign")
     vi.mocked(windowManager.popupOpen).mockClear()
 
-    expect(() =>
+    await expect(
       signSubstrate(
         "http://test.com",
         new RequestBytesSign({ address: account.address, data: "0x00", type: "bytes" }),
         account,
         {} as chrome.runtime.Port,
       ),
-    ).toThrow("Quantum-resistant accounts cannot sign for dapps yet")
+    ).rejects.toThrow("Quantum-resistant accounts cannot sign messages")
 
     expect(requestStore.getCounts().get("substrate-sign")).toBe(countBefore)
     expect(windowManager.popupOpen).not.toBeCalled()

@@ -3,6 +3,7 @@ import { sign as signExtrinsic } from "@polkadot/types/extrinsic/util"
 import { assert, u8aToHex } from "@polkadot/util"
 import { HexString } from "@polkadot/util/types"
 import { encodeAnyAddress } from "@taostats-wallet/crypto"
+import { isAccountBittensorMlDsa } from "@taostats-wallet/keyring"
 import { addTrailingSlash } from "@taostats-wallet/util"
 import { TEST } from "extension-shared"
 
@@ -24,8 +25,11 @@ import { getTypeRegistry } from "../../util/getTypeRegistry"
 import { isJsonPayload } from "../../util/isJsonPayload"
 import { validateHexString } from "../../util/validateHexString"
 import { getHostName } from "../app/helpers"
+import { isBittensorNetworkId } from "../bittensor/constants"
 import { withPjsKeyringPair } from "../keyring/withPjsKeyringPair"
 import { watchSubstrateTransaction } from "../transactions"
+import { MLDSA_MESSAGE_SIGNING_ERROR, MLDSA_NETWORK_ERROR } from "./requests"
+import { signWithMlDsaAccount } from "./signWithMlDsaAccount"
 
 export default class SigningHandler extends ExtensionHandler {
   private async signingApprove({
@@ -37,6 +41,9 @@ export default class SigningHandler extends ExtensionHandler {
     assert(queued, "Unable to find request")
 
     const { reject, request, resolve, url } = queued
+
+    if (isAccountBittensorMlDsa(queued.account))
+      return this.signingApproveMlDsa({ id, payload: modifiedPayload })
 
     const address = encodeAnyAddress(queued.account.address)
 
@@ -148,6 +155,58 @@ export default class SigningHandler extends ExtensionHandler {
       else if (typeof result.val === "string") throw new Error(result.val)
       else throw result.val
     }
+    return true
+  }
+
+  /**
+   * A quantum-resistant transaction can't be rebuilt from a signature, so the dapp always gets the
+   * signed transaction back (requests that can't take it are refused before they are queued).
+   */
+  private async signingApproveMlDsa({
+    id,
+    payload: modifiedPayload,
+  }: KnownSigningRequestApprove<"substrate-sign">) {
+    const queued = requestStore.getRequest(id)
+    assert(queued, "Unable to find request")
+
+    const { reject, request, resolve, url } = queued
+    const payload = modifiedPayload || request.payload
+    if (!isJsonPayload(payload)) throw new Error(MLDSA_MESSAGE_SIGNING_ERROR)
+
+    const genesisHash = validateHexString(payload.genesisHash)
+    const chain = await chaindataProvider.getNetworkByGenesisHash(genesisHash)
+    if (!chain || !isBittensorNetworkId(chain.id)) throw new Error(MLDSA_NETWORK_ERROR)
+
+    const { registry } = await getTypeRegistry(
+      genesisHash,
+      payload.specVersion,
+      payload.signedExtensions,
+    )
+
+    const result = await signWithMlDsaAccount(chain.id, registry, payload)
+    if (!result.ok) {
+      if (result.val === "Unauthorised") reject(new Error(result.val))
+      else if (typeof result.val === "string") throw new Error(result.val)
+      else throw result.val
+      return true
+    }
+
+    const { signature, signedTransaction, hash } = result.val
+    await watchSubstrateTransaction(chain, registry, payload, signature, {
+      siteUrl: url,
+      notifications: true,
+      extrinsicHash: hash,
+    })
+
+    const { ok, val: hostName } = getHostName(url)
+    walletAnalytics.captureDelayed("sign transaction approve", {
+      dapp: url,
+      hostName: ok ? hostName : undefined,
+      chain: chain.id,
+      networkType: "substrate",
+    })
+
+    resolve({ id, signature, signedTransaction })
     return true
   }
 

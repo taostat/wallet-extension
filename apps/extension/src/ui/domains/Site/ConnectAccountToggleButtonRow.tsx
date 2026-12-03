@@ -1,5 +1,5 @@
 import { classNames } from "@taostats-wallet/util"
-import { Account, getAccountGenesisHash, getAccountSignetUrl } from "extension-core"
+import { Account, getAccountGenesisHash } from "extension-core"
 import { FC } from "react"
 import { Tooltip, TooltipContent, TooltipTrigger } from "taostats-ui"
 
@@ -46,11 +46,7 @@ export const ConnectAccountToggleButtonRow: FC<{
         </TooltipContent>
       </Tooltip>
     </div>
-    <AccountTypeIcon
-      type={account.type}
-      className="text-fg-brand"
-      signetUrl={getAccountSignetUrl(account)}
-    />
+    <AccountTypeIcon account={account} className="text-fg-brand" />
     <div className="grow"></div>
     <div
       className={classNames(

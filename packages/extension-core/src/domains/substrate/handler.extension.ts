@@ -17,14 +17,8 @@ import { getMetadataDef } from "../../util/getMetadataDef"
 import { getTypeRegistry } from "../../util/getTypeRegistry"
 import { keyringStore } from "../keyring/store"
 import { withPjsKeyringPair } from "../keyring/withPjsKeyringPair"
-import { withSecretKey } from "../keyring/withSecretKey"
-import {
-  HASHED_ACCOUNTS_ENABLED_KEY,
-  MLDSA_DISABLED_ERROR,
-  SCALE_TRUE,
-  SignedExtrinsic,
-  signMlDsaExtrinsic,
-} from "../signing/signMlDsaExtrinsic"
+import { SignedExtrinsic } from "../signing/signMlDsaExtrinsic"
+import { signWithMlDsaAccount } from "../signing/signWithMlDsaAccount"
 import {
   deferTransactionExplorerLink,
   dismissTransaction,
@@ -80,20 +74,8 @@ export class SubHandler extends ExtensionHandler {
   ): Promise<SignedExtrinsic> => {
     const account = await keyringStore.getAccount(payload.address)
 
-    if (isAccountBittensorMlDsa(account)) {
-      const enabled = await chainConnector.send<string | null>(
-        chain.id,
-        "state_getStorage",
-        [HASHED_ACCOUNTS_ENABLED_KEY],
-        false,
-      )
-      if (enabled !== SCALE_TRUE) throw new Error(MLDSA_DISABLED_ERROR)
-
-      const result = await withSecretKey(payload.address, (master) =>
-        signMlDsaExtrinsic(registry, payload, master),
-      )
-      return result.unwrap()
-    }
+    if (isAccountBittensorMlDsa(account))
+      return (await signWithMlDsaAccount(chain.id, registry, payload)).unwrap()
 
     const signature = (await this.signWithKeypair(chain, registry, payload)).unwrap()
     return assembleExtrinsic(registry, payload, signature)

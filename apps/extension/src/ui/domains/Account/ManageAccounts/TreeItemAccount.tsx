@@ -45,11 +45,7 @@ export const TreeItemAccount: FC<{
             <div className="text-fg-primary overflow-hidden text-ellipsis whitespace-nowrap text-sm font-medium">
               {account.name}
             </div>
-            <AccountTypeIcon
-              className="text-fg-brand"
-              type={account.type}
-              signetUrl={account.type === "signet" ? account.url : undefined}
-            />
+            <AccountTypeIcon className="text-fg-brand" account={account} />
           </div>
           <div className="text-fg-secondary flex items-center gap-1 text-xs">
             <Address address={formattedAddress} noTooltip={noTooltip} />

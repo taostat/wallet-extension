@@ -141,7 +141,7 @@ const AccountRow: FC<{
                   ))
                 : t("All Accounts")}
             </div>
-            {account && <AccountTypeIcon type={account.type} className="text-fg-brand" />}
+            {account && <AccountTypeIcon account={account} className="text-fg-brand" />}
           </div>
           {account && <Address className="text-fg-secondary text-xs" address={formattedAddress} />}
         </div>

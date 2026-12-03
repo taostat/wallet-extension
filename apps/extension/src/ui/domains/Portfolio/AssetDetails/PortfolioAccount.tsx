@@ -1,5 +1,5 @@
 import { classNames } from "@taostats-wallet/util"
-import { getAccountGenesisHash, getAccountSignetUrl } from "extension-core"
+import { getAccountGenesisHash } from "extension-core"
 import { useTranslation } from "react-i18next"
 
 import { AccountIcon } from "@ui/domains/Account/AccountIcon"
@@ -26,11 +26,7 @@ export const PortfolioAccount = ({
       <div className="max-w-lg overflow-hidden text-ellipsis whitespace-nowrap">
         {account.name ?? t("Unknown")}
       </div>
-      <AccountTypeIcon
-        className="text-fg-brand"
-        type={account?.type}
-        signetUrl={getAccountSignetUrl(account)}
-      />
+      <AccountTypeIcon className="text-fg-brand" account={account} />
     </div>
   )
 }

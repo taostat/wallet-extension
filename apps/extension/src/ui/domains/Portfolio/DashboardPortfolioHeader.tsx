@@ -70,7 +70,7 @@ const SelectionScope: FC<{ account: Account | null; folder?: TreeFolder | null }
         <div className="text-fg-primary truncate text-sm font-semibold">
           {account.name ?? shortenAddress(account.address)}
         </div>
-        <AccountTypeIcon type={account.type} className="text-fg-brand shrink-0" />
+        <AccountTypeIcon account={account} className="text-fg-brand shrink-0" />
       </div>
     )
 

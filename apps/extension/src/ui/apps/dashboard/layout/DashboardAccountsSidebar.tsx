@@ -5,10 +5,9 @@ import { Eye } from "@untitledui/icons/Eye"
 import { FolderPlus } from "@untitledui/icons/FolderPlus"
 import { Plus } from "@untitledui/icons/Plus"
 import {
+  Account,
   AccountsCatalogTree,
-  AccountType,
   getAccountGenesisHash,
-  getAccountSignetUrl,
   isAccountPortfolio,
   TreeItem,
 } from "extension-core"
@@ -94,9 +93,8 @@ const Accounts = () => {
               address: item.address,
               total: balanceTotals[item.address] ?? 0,
               genesisHash: getAccountGenesisHash(account),
-              accountType: account?.type,
+              account,
               isPortfolio: isAccountPortfolio(account),
-              signetUrl: getAccountSignetUrl(account),
               searchContent: [account?.name, item.address].filter(Boolean).join(" ").toLowerCase(),
             }
           : {
@@ -257,9 +255,8 @@ type AccountAccountOption = {
   address: string
   total?: number
   genesisHash?: `0x${string}` | null
-  accountType?: AccountType
+  account?: Account
   isPortfolio?: boolean
-  signetUrl?: string
   searchContent: string
 }
 
@@ -304,7 +301,7 @@ const AccountOption = ({ option }: { option: AccountAccountOption }) => {
         label={
           <div className="flex w-full items-center gap-1">
             <div className="truncate">{option.name ?? shortenAddress(option.address)}</div>
-            <AccountTypeIcon className="text-fg-brand shrink-0" type={option.accountType} />
+            <AccountTypeIcon className="text-fg-brand shrink-0" account={option.account} />
           </div>
         }
         logo={<div className="size-10 shrink-0" />}

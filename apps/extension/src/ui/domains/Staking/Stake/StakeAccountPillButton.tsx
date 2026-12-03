@@ -61,7 +61,7 @@ export const StakeAccountPillButton: FC<AccountPillButtonProps> = ({
         ) : (
           t("Select account")
         )}
-        <AccountTypeIcon type={account?.type} className="text-fg-brand" />
+        <AccountTypeIcon account={account} className="text-fg-brand" />
       </div>
     </PillButton>
   )

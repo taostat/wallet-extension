@@ -8,6 +8,8 @@ export const getAccountKeypairType = (account: Account): KeypairType => {
     case "keypair":
       if (["ed25519", "sr25519", "ecdsa", "ethereum"].includes(account.curve))
         return account.curve as KeypairType
+      // dapp libraries drop accounts of any other type
+      if (account.curve === "bittensor-mldsa65") return "sr25519"
       throw new Error(`Unsupported account curve '${account.curve}'`)
     case "ledger-ethereum":
       return "ethereum"

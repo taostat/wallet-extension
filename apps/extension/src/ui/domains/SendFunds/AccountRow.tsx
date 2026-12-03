@@ -7,7 +7,7 @@ import { AccountType } from "extension-core"
 import { useMemo } from "react"
 
 import { useFormattedAddress } from "@ui/hooks/useFormattedAddress"
-import { useSelectedCurrency } from "@ui/state"
+import { useAccountByAddress, useSelectedCurrency } from "@ui/state"
 
 import { AccountIcon } from "../Account/AccountIcon"
 import { AccountTypeIcon } from "../Account/AccountTypeIcon"
@@ -51,6 +51,7 @@ export const AccountRow = ({
   className,
   onClear,
 }: AccountRowProps) => {
+  const walletAccount = useAccountByAddress(account.address)
   const formattedAddress = useFormattedAddress(account?.address, genesisHash ?? account.genesisHash)
 
   const displayAddress = useMemo(
@@ -84,7 +85,7 @@ export const AccountRow = ({
                 <Address address={displayAddress} startCharCount={6} endCharCount={6} noTooltip />
               )}
             </div>
-            <AccountTypeIcon type={account.type} className="text-fg-brand" />
+            <AccountTypeIcon account={walletAccount} className="text-fg-brand" />
           </div>
           <Address className="text-fg-secondary text-xs" address={displayAddress} />
         </div>

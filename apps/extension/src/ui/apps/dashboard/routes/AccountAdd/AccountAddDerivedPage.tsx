@@ -24,7 +24,7 @@ const Content = () => {
         text={
           isQuantumResistant
             ? t(
-                "It signs with ML-DSA, a quantum-resistant algorithm, and works on Bittensor only. It needs a 24-word recovery phrase, its fees are higher, and dapps can't connect to it yet.",
+                "It signs with ML-DSA, a quantum-resistant algorithm, and works on Bittensor only. It needs a 24-word recovery phrase, and its fees are higher. It can't sign messages, and some dapps don't support it.",
               )
             : undefined
         }
