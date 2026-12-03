@@ -11,6 +11,7 @@ import {
   getAccountGenesisHash,
   isAccountAddressEthereum,
   isAccountAddressSs58,
+  isAccountBittensorMlDsa,
   isAccountLedgerPolkadotGeneric,
   isAccountPlatformPolkadot,
 } from "@taostats-wallet/keyring"
@@ -82,14 +83,18 @@ export const getPjsInjectedAccount = (
 export const filterAccountsByAddresses =
   (addresses: string[] = [], anyType = false) =>
   (accounts: Account[]) => {
-    return accounts
-      .filter((acc) => isAccountPlatformPolkadot(acc))
-      .filter(({ address }) => addresses.some((a) => isAddressEqual(a, address)))
-      .filter((acc) => {
-        if (anyType) return true
-        const type = getAccountKeypairType(acc)
-        return ["ed25519", "sr25519", "ecdsa", "ethereum"].includes(type)
-      })
+    return (
+      accounts
+        .filter((acc) => isAccountPlatformPolkadot(acc))
+        // dapps can't sign with quantum-resistant accounts yet
+        .filter((acc) => !isAccountBittensorMlDsa(acc))
+        .filter(({ address }) => addresses.some((a) => isAddressEqual(a, address)))
+        .filter((acc) => {
+          if (anyType) return true
+          const type = getAccountKeypairType(acc)
+          return ["ed25519", "sr25519", "ecdsa", "ethereum"].includes(type)
+        })
+    )
   }
 
 type GetPublicAccountsOptions = {
@@ -108,6 +113,8 @@ export const getPublicAccounts = (
 ) =>
   filterFn(accounts)
     .filter((a) => isAccountPlatformPolkadot(a))
+    // dapps can't sign with quantum-resistant accounts yet
+    .filter((a) => !isAccountBittensorMlDsa(a))
     .filter((a) => {
       if (options.developerMode) return true
       if (options.includePortalOnlyInfo) return a.type !== "contact"
@@ -135,6 +142,10 @@ export const getDerivationPathForCurve = (curve: KeypairCurve, accountIndex?: nu
     case "sr25519":
       return typeof accountIndex === "number" ? `//${accountIndex}` : ""
 
+    // one account per recovery phrase
+    case "bittensor-mldsa65":
+      return ""
+
     default:
       throw Error("Not implemented")
   }
@@ -152,6 +163,8 @@ export const isCurveCompatibleWithChain = (
 const isAccountCompatibleWithDotNetwork = (chain: DotNetwork, account: Account) => {
   // except ethereum ledger accounts which can't sign substrate payloads
   if (account.type === "ledger-ethereum") return false
+  // quantum-resistant accounts only exist on Bittensor
+  if (isAccountBittensorMlDsa(account)) return BITTENSOR_NETWORK_IDS.includes(chain.id)
 
   // check if account is compatible with chain specifics
   const genesisHash = getAccountGenesisHash(account)
@@ -172,6 +185,8 @@ export const isAccountCompatibleWithNetwork = (network: Network, account: Accoun
       throw new Error("Unsupported network platform")
   }
 }
+
+const BITTENSOR_NETWORK_IDS = ["bittensor", "bittensor-testnet"]
 
 export const isAccountPlatformCompatibleWithNetwork = (
   network: Network,

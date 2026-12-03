@@ -28,6 +28,9 @@ export const getNextDerivationPathForMnemonicId = async (
     const password = await passwordStore.getPassword()
     if (!password) throw new Error("Not logged in")
 
+    // one account per recovery phrase, with no derivation path
+    if (curve === "bittensor-mldsa65") return Ok("")
+
     const allAccounts = await keyringStore.getAccounts()
     const allAddresses = allAccounts.map(({ address }) => address)
 

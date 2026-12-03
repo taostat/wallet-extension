@@ -12,8 +12,15 @@ import { MnemonicCreateModalDialog } from "./Dialog"
 
 const MnemonicFormInner = () => {
   const { t } = useTranslation()
-  const { mnemonic, setConfirmed, wordsCount, setWordsCount, setStage, complete } =
-    useMnemonicCreateModal()
+  const {
+    mnemonic,
+    setConfirmed,
+    wordsCount,
+    isWordsCountFixed,
+    setWordsCount,
+    setStage,
+    complete,
+  } = useMnemonicCreateModal()
   const [canConfirm, setCanConfirm] = useState(false)
 
   const handleContinueClick = useCallback(() => {
@@ -28,19 +35,21 @@ const MnemonicFormInner = () => {
   return (
     <div className="flex grow flex-col gap-8">
       <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-end gap-2 py-2 text-sm">
-          <MnemonicWordCountSwitch value={wordsCount} onChange={setWordsCount} />{" "}
-          <Tooltip placement="bottom-end">
-            <TooltipTrigger className="hover:text-fg-primary">
-              <InfoCircle className="text-fg-secondary inline" />
-            </TooltipTrigger>
-            <TooltipContent>
-              {t(
-                "The 12-word phrase is easier to remember, while the 24-word phrase offers higher entropy and is more resistant to brute force attacks.",
-              )}
-            </TooltipContent>
-          </Tooltip>
-        </div>
+        {!isWordsCountFixed && (
+          <div className="flex items-center justify-end gap-2 py-2 text-sm">
+            <MnemonicWordCountSwitch value={wordsCount} onChange={setWordsCount} />{" "}
+            <Tooltip placement="bottom-end">
+              <TooltipTrigger className="hover:text-fg-primary">
+                <InfoCircle className="text-fg-secondary inline" />
+              </TooltipTrigger>
+              <TooltipContent>
+                {t(
+                  "The 12-word phrase is easier to remember, while the 24-word phrase offers higher entropy and is more resistant to brute force attacks.",
+                )}
+              </TooltipContent>
+            </Tooltip>
+          </div>
+        )}
         <Mnemonic mnemonic={mnemonic} onReveal={handleMnemonicRevealed} />
       </div>
 

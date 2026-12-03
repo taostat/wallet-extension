@@ -1,6 +1,11 @@
 import { yupResolver } from "@hookform/resolvers/yup"
 import { bind } from "@react-rxjs/core"
-import { Account, isAccountOfType, isAccountPlatformPolkadot } from "extension-core"
+import {
+  Account,
+  isAccountBittensorMlDsa,
+  isAccountOfType,
+  isAccountPlatformPolkadot,
+} from "extension-core"
 import { useCallback, useEffect, useMemo } from "react"
 import { useForm } from "react-hook-form"
 import { Trans, useTranslation } from "react-i18next"
@@ -40,7 +45,10 @@ export const useAccountExportModal = () => {
   )
 
   const canExportAccountFunc = (account?: Account | null) =>
-    isAccountOfType(account, "keypair") && isAccountPlatformPolkadot(account)
+    isAccountOfType(account, "keypair") &&
+    // quantum-resistant accounts are backed up with their recovery phrase only
+    !isAccountBittensorMlDsa(account) &&
+    isAccountPlatformPolkadot(account)
 
   const canExportAccount = useMemo(() => canExportAccountFunc(account), [account])
 

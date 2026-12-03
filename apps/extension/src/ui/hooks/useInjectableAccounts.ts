@@ -1,5 +1,6 @@
 import {
   Account,
+  isAccountBittensorMlDsa,
   isAccountInTypes,
   isAccountNotContact,
   isAccountPlatformPolkadot,
@@ -18,7 +19,10 @@ export const useInjectableAccounts = (siteUrl: string, provider: ProviderType) =
   const providerCompatibleAccounts = useMemo<Account[]>(() => {
     switch (provider) {
       case "polkadot":
-        return accounts.filter(isAccountPlatformPolkadot)
+        // dapps can't sign with quantum-resistant accounts yet
+        return accounts.filter(
+          (account) => isAccountPlatformPolkadot(account) && !isAccountBittensorMlDsa(account),
+        )
     }
   }, [accounts, provider])
 

@@ -10,7 +10,11 @@ import {
   getAccountPlatformFromAddress,
   KeypairCurve,
 } from "@taostats-wallet/crypto"
-import { AccountType, AddAccountKeypairOptions } from "@taostats-wallet/keyring"
+import {
+  AccountType,
+  AddAccountKeypairOptions,
+  isAccountBittensorMlDsa,
+} from "@taostats-wallet/keyring"
 import { log } from "extension-shared"
 import { combineLatest } from "rxjs"
 
@@ -130,6 +134,9 @@ export default class AccountsHandler extends ExtensionHandler {
     exportPw,
   }: RequestAccountExport): Promise<ResponseAccountExport> {
     await this.stores.password.checkPassword(password)
+
+    if (isAccountBittensorMlDsa(await keyringStore.getAccount(address)))
+      throw new Error("Quantum-resistant accounts are backed up with their recovery phrase only")
 
     const { err, val } = await withPjsKeyringPair(address, async (pair) => {
       walletAnalytics.capture("account export", { type: pair.type, mode: "json" })

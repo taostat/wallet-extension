@@ -13,6 +13,7 @@ export {
   isAccountLedgerPolkadotGeneric,
   isAccountLedgerPolkadotLegacy,
   isAccountBitcoin,
+  isAccountBittensorMlDsa,
   isAccountNotContact,
   getAccountGenesisHash,
   getAccountSignetUrl,

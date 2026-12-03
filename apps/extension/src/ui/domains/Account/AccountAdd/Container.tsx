@@ -1,4 +1,5 @@
 import { AnnotationDots } from "@untitledui/icons/AnnotationDots"
+import { Atom01 } from "@untitledui/icons/Atom01"
 import { ChevronRight } from "@untitledui/icons/ChevronRight"
 import { Eye } from "@untitledui/icons/Eye"
 import { FilePlus01 } from "@untitledui/icons/FilePlus01"
@@ -41,6 +42,13 @@ function NewAccountMethodButtons() {
         title={t("New Bittensor Account")}
         subtitle={t("New Bittensor Account")}
         to="/accounts/add/derived?platform=polkadot"
+      />
+      <CtaButton
+        iconLeft={Atom01}
+        iconRight={ChevronRight}
+        title={t("New Quantum-Resistant Account")}
+        subtitle={t("Signs with ML-DSA. Higher fees, no dapps yet")}
+        to="/accounts/add/derived?platform=polkadot&curve=bittensor-mldsa65"
       />
       <CtaButton
         iconLeft={AnnotationDots}

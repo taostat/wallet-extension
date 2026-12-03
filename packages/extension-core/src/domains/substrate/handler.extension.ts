@@ -4,6 +4,7 @@ import { hexToU8a, u8aToHex } from "@polkadot/util"
 import { SignerPayloadJSON } from "@substrate/txwrapper-core"
 import { DotNetwork } from "@taostats-wallet/chaindata-provider"
 import { blake2b256, encryptKemAeadV1, encryptKemAeadV2 } from "@taostats-wallet/crypto"
+import { isAccountBittensorMlDsa } from "@taostats-wallet/keyring"
 import { Binary, FixedSizeBinary, mergeUint8, parseMetadataRpc } from "@taostats-wallet/scale"
 import { log, TAOSTATS_API_URL } from "extension-shared"
 
@@ -16,6 +17,14 @@ import { getMetadataDef } from "../../util/getMetadataDef"
 import { getTypeRegistry } from "../../util/getTypeRegistry"
 import { keyringStore } from "../keyring/store"
 import { withPjsKeyringPair } from "../keyring/withPjsKeyringPair"
+import { withSecretKey } from "../keyring/withSecretKey"
+import {
+  HASHED_ACCOUNTS_ENABLED_KEY,
+  MLDSA_DISABLED_ERROR,
+  SCALE_TRUE,
+  SignedExtrinsic,
+  signMlDsaExtrinsic,
+} from "../signing/signMlDsaExtrinsic"
 import {
   deferTransactionExplorerLink,
   dismissTransaction,
@@ -59,6 +68,37 @@ export class SubHandler extends ExtensionHandler {
           )
     })
 
+  /**
+   * Sign `payload` with its account's key and return the signed extrinsic. Bittensor ML-DSA
+   * accounts carry their proof in the signer field, so their extrinsic can't be rebuilt from a
+   * signature: always use the signed transaction and hash returned here.
+   */
+  private signExtrinsic = async (
+    chain: DotNetwork,
+    registry: TypeRegistry,
+    payload: SignerPayloadJSON,
+  ): Promise<SignedExtrinsic> => {
+    const account = await keyringStore.getAccount(payload.address)
+
+    if (isAccountBittensorMlDsa(account)) {
+      const enabled = await chainConnector.send<string | null>(
+        chain.id,
+        "state_getStorage",
+        [HASHED_ACCOUNTS_ENABLED_KEY],
+        false,
+      )
+      if (enabled !== SCALE_TRUE) throw new Error(MLDSA_DISABLED_ERROR)
+
+      const result = await withSecretKey(payload.address, (master) =>
+        signMlDsaExtrinsic(registry, payload, master),
+      )
+      return result.unwrap()
+    }
+
+    const signature = (await this.signWithKeypair(chain, registry, payload)).unwrap()
+    return assembleExtrinsic(registry, payload, signature)
+  }
+
   private submit: MessageHandler<"pri(substrate.rpc.submit)"> = async ({
     payload,
     signature,
@@ -73,27 +113,18 @@ export class SubHandler extends ExtensionHandler {
       payload.signedExtensions,
     )
 
-    if (!signature) {
-      const result = await this.signWithKeypair(chain, registry, payload)
+    const signed = signature
+      ? assembleExtrinsic(registry, payload, signature)
+      : await this.signExtrinsic(chain, registry, payload)
+    const { hash } = signed
 
-      signature = result.unwrap()
-    }
-
-    await watchSubstrateTransaction(chain, registry, payload, signature, { txInfo })
-
-    const tx = registry.createType(
-      "Extrinsic",
-      { method: payload.method },
-      { version: payload.version },
-    )
-
-    // apply signature to the modified payload
-    tx.addSignature(payload.address, signature, payload)
-
-    const hash = tx.hash.toHex()
+    await watchSubstrateTransaction(chain, registry, payload, signed.signature, {
+      txInfo,
+      extrinsicHash: hash,
+    })
 
     try {
-      await chainConnector.send(chain.id, "author_submitExtrinsic", [tx.toHex()])
+      await chainConnector.send(chain.id, "author_submitExtrinsic", [signed.signedTransaction])
     } catch (err) {
       if (hash) dismissTransaction(hash)
       throw err
@@ -113,6 +144,9 @@ export class SubHandler extends ExtensionHandler {
       throw new Error(
         `Can't sign: only an account whose key is in this wallet (keypair) can sign here, and ${payload.address} is a ${account.type} account`,
       )
+    // `submitAndWatch` rebuilds the extrinsic from the signature, which these accounts can't do
+    if (isAccountBittensorMlDsa(account))
+      throw new Error("Can't sign: quantum-resistant accounts can't sign here yet")
 
     const chain = await chaindataProvider.getNetworkByGenesisHash(payload.genesisHash)
     if (!chain) throw new Error(`Chain not found for genesis hash ${payload.genesisHash}`)
@@ -221,23 +255,8 @@ export class SubHandler extends ExtensionHandler {
         nonce: toPjsHex(BigInt(payload.nonce) + 1n),
       }
 
-      const innerTxSignature = await withPjsKeyringPair(payload.address, async (pair) => {
-        const extrinsicPayload = registry.createType("ExtrinsicPayload", innerPayload)
-        return extrinsicPayload.sign(pair).signature
-      })
-
-      const signatureInner = innerTxSignature.unwrap()
-
-      const innerTx = registry.createType(
-        "Extrinsic",
-        { method: innerPayload.method },
-        { version: innerPayload.version },
-      )
-
-      // apply signature to the modified payload
-      innerTx.addSignature(payload.address, signatureInner, innerPayload)
-
-      const signedInnerHash = innerTx.hash.toHex()
+      const innerTx = await this.signExtrinsic(chain, registry, innerPayload)
+      const signedInnerHash = innerTx.hash
 
       // fetch MevShield next key from chain storage
       const { builder } = parseMetadataRpc(metadataRpc)
@@ -252,7 +271,7 @@ export class SubHandler extends ExtensionHandler {
       if (!hexValue) throw new Error("MevShield NextKey not found")
       const nextKeyBinary = storageCodec.value.dec(hexValue) as Binary
 
-      const innerBytes = innerTx.toU8a()
+      const innerBytes = hexToU8a(innerTx.signedTransaction)
 
       let ciphertextBytes: Uint8Array
       let commitment: Uint8Array | undefined
@@ -297,31 +316,22 @@ export class SubHandler extends ExtensionHandler {
       }
 
       // sign the outer tx payload
-      const outerTxSignature = await withPjsKeyringPair(payload.address, async (pair) => {
-        const extrinsicPayload = registry.createType("ExtrinsicPayload", outerPayload)
-        return extrinsicPayload.sign(pair).signature
-      })
-
-      const signatureOuter = outerTxSignature.unwrap()
-
-      const outerTx = registry.createType(
-        "Extrinsic",
-        { method: outerPayload.method },
-        { version: outerPayload.version },
-      )
-
-      // apply signature to the modified payload
-      outerTx.addSignature(payload.address, signatureOuter, outerPayload)
-
-      const signedOuterHash = outerTx.hash.toHex()
+      const outerTx = await this.signExtrinsic(chain, registry, outerPayload)
+      const signedOuterHash = outerTx.hash
 
       // watch execution of both transactions (both should appear in tx history)
-      await watchSubstrateTransaction(chain, registry, outerPayload, signatureOuter, { txInfo })
-      await watchSubstrateTransaction(chain, registry, innerPayload, signatureInner, { txInfo })
+      await watchSubstrateTransaction(chain, registry, outerPayload, outerTx.signature, {
+        txInfo,
+        extrinsicHash: signedOuterHash,
+      })
+      await watchSubstrateTransaction(chain, registry, innerPayload, innerTx.signature, {
+        txInfo,
+        extrinsicHash: signedInnerHash,
+      })
 
       try {
         // submit only outer tx
-        await chainConnector.send(chain.id, "author_submitExtrinsic", [outerTx.toHex()])
+        await chainConnector.send(chain.id, "author_submitExtrinsic", [outerTx.signedTransaction])
       } catch (err) {
         if (signedInnerHash) dismissTransaction(signedInnerHash)
         if (signedOuterHash) dismissTransaction(signedOuterHash)
@@ -362,28 +372,19 @@ export class SubHandler extends ExtensionHandler {
         signedInnerHash = innerTx.hash.toHex()
         signedInnerTxHexToSubmit = signedInnerTxHex
       } else {
-        const innerTxSignature = await withPjsKeyringPair(payload.address, async (pair) => {
-          const extrinsicPayload = registry.createType("ExtrinsicPayload", innerPayload)
-          return extrinsicPayload.sign(pair).signature
-        })
+        const innerTx = await this.signExtrinsic(chain, registry, innerPayload)
 
-        signatureInner = innerTxSignature.unwrap()
-
-        const innerTx = registry.createType(
-          "Extrinsic",
-          { method: innerPayload.method },
-          { version: innerPayload.version },
-        )
-
-        innerTx.addSignature(payload.address, signatureInner, innerPayload)
-
-        signedInnerHash = innerTx.hash.toHex()
-        signedInnerTxHexToSubmit = innerTx.toHex()
+        signatureInner = innerTx.signature
+        signedInnerHash = innerTx.hash
+        signedInnerTxHexToSubmit = innerTx.signedTransaction
       }
 
       // Register the pending transaction before the shield API responds.
       // The in-progress screen opens on this inner hash, without an explorer link.
-      await watchSubstrateTransaction(chain, registry, innerPayload, signatureInner, { txInfo })
+      await watchSubstrateTransaction(chain, registry, innerPayload, signatureInner, {
+        txInfo,
+        extrinsicHash: signedInnerHash,
+      })
       await deferTransactionExplorerLink(signedInnerHash)
 
       void this.postTaostatsShield(signedInnerTxHexToSubmit, mevShieldMode, signedInnerHash)
@@ -495,4 +496,19 @@ const toPjsHex = (value: number | bigint, minByteLen?: number) => {
   inner = (inner.length % 2 ? "0" : "") + inner
   const nPaddedBytes = Math.max(0, (minByteLen || 0) - inner.length / 2)
   return ("0x" + "00".repeat(nPaddedBytes) + inner) as `0x${string}`
+}
+
+/** The extrinsic `signature` (from a classical key) makes when applied to `payload` */
+const assembleExtrinsic = (
+  registry: TypeRegistry,
+  payload: SignerPayloadJSON,
+  signature: `0x${string}`,
+): SignedExtrinsic => {
+  const tx = registry.createType(
+    "Extrinsic",
+    { method: payload.method },
+    { version: payload.version },
+  )
+  tx.addSignature(payload.address, signature, payload)
+  return { signature, signedTransaction: tx.toHex(), hash: tx.hash.toHex() }
 }

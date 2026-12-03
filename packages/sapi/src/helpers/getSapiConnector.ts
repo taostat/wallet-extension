@@ -5,12 +5,14 @@ export type SapiConnector = Required<SapiConnectorProps>
 export const getSapiConnector = ({
   chainId,
   send,
+  getMlDsaProfile,
   submit,
   submitWithBittensorMevShield,
   submitWithTaostatsShield,
 }: SapiConnectorProps): SapiConnector => ({
   chainId,
   send,
+  getMlDsaProfile: async (address) => (getMlDsaProfile ? getMlDsaProfile(address) : null),
   submit: (...args) => {
     if (submit) return submit(...args)
     throw new Error("submit handler not provided")

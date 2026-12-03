@@ -287,13 +287,13 @@ export const watchSubstrateTransaction = async (
   signature: HexString,
   options: WatchTransactionOptions = {},
 ) => {
-  const { siteUrl, notifications, txInfo, onInBlock } = options
+  const { siteUrl, notifications, txInfo, onInBlock, extrinsicHash } = options
   const withNotifications = !!(notifications && (await settingsStore.get("allowNotifications")))
 
   assert(chain.genesisHash === payload.genesisHash, "Genesis hash mismatch")
 
   try {
-    const hash = getExtrinsicHash(registry, payload, signature)
+    const hash = extrinsicHash ?? getExtrinsicHash(registry, payload, signature)
 
     await addSubstrateTransaction(chain.id, hash, payload, { siteUrl, txInfo })
 

@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next"
+import { useSearchParams } from "react-router-dom"
 
 import { HeaderBlock } from "@taostats/components/HeaderBlock"
 import { Spacer } from "@taostats/components/Spacer"
@@ -9,10 +10,25 @@ import { useSelectAccountAndNavigate } from "@ui/hooks/useSelectAccountAndNaviga
 const Content = () => {
   const { t } = useTranslation()
   const { setAddress } = useSelectAccountAndNavigate("/portfolio")
+  const [params] = useSearchParams()
+  const isQuantumResistant = params.get("curve") === "bittensor-mldsa65"
 
   return (
     <>
-      <HeaderBlock title={t(`Create a new Bittensor account`)} />
+      <HeaderBlock
+        title={
+          isQuantumResistant
+            ? t("Create a new quantum-resistant account")
+            : t(`Create a new Bittensor account`)
+        }
+        text={
+          isQuantumResistant
+            ? t(
+                "It signs with ML-DSA, a quantum-resistant algorithm, and works on Bittensor only. It needs a 24-word recovery phrase, its fees are higher, and dapps can't connect to it yet.",
+              )
+            : undefined
+        }
+      />
       <Spacer small />
       <AccountAddDerivedForm onSuccess={setAddress} />
     </>

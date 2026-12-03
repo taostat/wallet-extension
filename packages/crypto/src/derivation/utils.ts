@@ -1,3 +1,4 @@
+import { deriveFixedMlDsaKeypair, getFixedMlDsaAccountId } from "../mldsa"
 import { entropyToSeed, getDevSeed, mnemonicToEntropy } from "../mnemonic"
 import { AccountPlatform, KeypairCurve } from "../types"
 import { deriveEcdsa, getPublicKeyEcdsa } from "./deriveEcdsa"
@@ -12,6 +13,8 @@ export const deriveKeypair = (seed: Uint8Array, derivationPath: string, curve: K
       return deriveEd25519(seed, derivationPath)
     case "ecdsa":
       return deriveEcdsa(seed, derivationPath)
+    case "bittensor-mldsa65":
+      return deriveFixedMlDsaKeypair(seed, derivationPath)
     case "bitcoin-ecdsa":
     case "bitcoin-ed25519":
       throw new Error("deriveKeypair is not implemented for Bitcoin")
@@ -28,6 +31,8 @@ export const getPublicKeyFromSecret = (secretKey: Uint8Array, curve: KeypairCurv
       return getPublicKeySr25519(secretKey)
     case "ed25519":
       return getPublicKeyEd25519(secretKey)
+    case "bittensor-mldsa65":
+      return getFixedMlDsaAccountId(secretKey)
     case "bitcoin-ecdsa":
     case "bitcoin-ed25519":
       throw new Error("getPublicKeyFromSecret is not implemented for Bitcoin")
