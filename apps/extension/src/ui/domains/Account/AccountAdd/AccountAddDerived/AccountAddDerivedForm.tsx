@@ -47,6 +47,7 @@ import {
   QuantumResistantCurve,
   QuantumResistantKeyTypeSelector,
 } from "@ui/domains/Account/QuantumResistantKeyTypeSelector"
+import { useAcceptedQuantumProfiles } from "@ui/domains/Account/useAcceptedQuantumProfiles"
 import { useAccounts, useMnemonics } from "@ui/state"
 
 import { BackToAddAccountButton } from "../BackToAddAccountButton"
@@ -127,6 +128,9 @@ const AccountAddDerivedFormInner: FC<AccountAddPageProps> = ({ onSuccess }) => {
   const [quantumResistantCurve, setQuantumResistantCurve] = useState<QuantumResistantCurve>(
     curveParam && isQuantumCurve(curveParam) ? curveParam : DEFAULT_QUANTUM_RESISTANT_CURVE,
   )
+
+  const acceptedQuantumProfiles = useAcceptedQuantumProfiles()
+  const noQuantumProfiles = isQuantumResistant && acceptedQuantumProfiles?.length === 0
 
   const mnemonics = useMnemonics()
   const allAccounts = useAccounts()
@@ -345,6 +349,7 @@ const AccountAddDerivedFormInner: FC<AccountAddPageProps> = ({ onSuccess }) => {
             <QuantumResistantKeyTypeSelector
               value={quantumResistantCurve}
               onChange={setQuantumResistantCurve}
+              accepted={acceptedQuantumProfiles}
             />
           )}
           {!!mnemonics.length && (
@@ -415,7 +420,7 @@ const AccountAddDerivedFormInner: FC<AccountAddPageProps> = ({ onSuccess }) => {
             icon={ArrowRight}
             type="submit"
             primary
-            disabled={!isValid}
+            disabled={!isValid || noQuantumProfiles}
             processing={isSubmitting}
             data-testid="account-add-new-account-button"
           >

@@ -1,16 +1,41 @@
-import type { QuantumCurve, QuantumScheme } from "@taostats-wallet/crypto"
+import type { QuantumCurve, QuantumProfile, QuantumScheme } from "@taostats-wallet/crypto"
 import {
   getQuantumCurve,
+  getQuantumCurveProfile,
   getQuantumCurveScheme,
   isRotatingQuantumCurve,
+  QUANTUM_SCHEMES,
 } from "@taostats-wallet/crypto"
 import { classNames } from "@taostats-wallet/util"
-import { FC, useId } from "react"
+import { FC, useEffect, useId } from "react"
 import { useTranslation } from "react-i18next"
 
 export type QuantumResistantCurve = QuantumCurve
 
 export const DEFAULT_QUANTUM_RESISTANT_CURVE: QuantumResistantCurve = "bittensor-mldsa65"
+
+const isAccepted = (curve: QuantumCurve, accepted: QuantumProfile[] | null | undefined) =>
+  !accepted || accepted.includes(getQuantumCurveProfile(curve)!)
+
+/**
+ * The curve to offer instead of `curve` when the network doesn't accept it: the same scheme's
+ * other key type first, then the schemes in their usual order. Null if the network accepts none.
+ */
+export const getAcceptedQuantumCurve = (
+  curve: QuantumCurve,
+  accepted: QuantumProfile[] | null | undefined,
+): QuantumCurve | null => {
+  if (isAccepted(curve, accepted)) return curve
+  const scheme = getQuantumCurveScheme(curve) ?? "mldsa65"
+  const candidates = [
+    getQuantumCurve(scheme, !isRotatingQuantumCurve(curve)),
+    ...QUANTUM_SCHEMES.flatMap((other) => [
+      getQuantumCurve(other, false),
+      getQuantumCurve(other, true),
+    ]),
+  ]
+  return candidates.find((candidate) => isAccepted(candidate, accepted)) ?? null
+}
 
 const Option: FC<{
   name: string
@@ -76,18 +101,26 @@ const OptionGroup = <T extends string | boolean>({
 
 /**
  * The signature scheme (ML-DSA-65, Falcon-512 or Falcon-1024, the ones btcli offers) and the key
- * type: standard (a fixed key) or rotating (a new key after every transaction, registered on chain)
+ * type: standard (a fixed key) or rotating (a new key after every transaction, registered on chain).
+ * Offers only the profiles in `accepted`, those the network accepts, when it is known.
  */
 export const QuantumResistantKeyTypeSelector: FC<{
   value: QuantumResistantCurve
   onChange: (curve: QuantumResistantCurve) => void
+  accepted?: QuantumProfile[] | null
   className?: string
-}> = ({ value, onChange, className }) => {
+}> = ({ value, onChange, accepted, className }) => {
   const { t } = useTranslation()
   const scheme = getQuantumCurveScheme(value) ?? "mldsa65"
   const rotating = isRotatingQuantumCurve(value)
 
-  const schemes: { value: QuantumScheme; title: string; description: string }[] = [
+  // move off a profile the network stopped accepting
+  const replacement = getAcceptedQuantumCurve(value, accepted)
+  useEffect(() => {
+    if (replacement && replacement !== value) onChange(replacement)
+  }, [replacement, value, onChange])
+
+  const allSchemes: { value: QuantumScheme; title: string; description: string }[] = [
     {
       value: "mldsa65",
       title: "ML-DSA-65",
@@ -111,7 +144,7 @@ export const QuantumResistantKeyTypeSelector: FC<{
     },
   ]
 
-  const keyTypes: { value: boolean; title: string; description: string }[] = [
+  const allKeyTypes: { value: boolean; title: string; description: string }[] = [
     { value: false, title: t("Standard"), description: t("One key, no setup.") },
     {
       value: true,
@@ -122,11 +155,27 @@ export const QuantumResistantKeyTypeSelector: FC<{
     },
   ]
 
+  const acceptedSchemes = allSchemes.filter(
+    (option) =>
+      isAccepted(getQuantumCurve(option.value, false), accepted) ||
+      isAccepted(getQuantumCurve(option.value, true), accepted),
+  )
+  const keyTypes = allKeyTypes.filter((option) =>
+    isAccepted(getQuantumCurve(scheme, option.value), accepted),
+  )
+
+  if (!replacement)
+    return (
+      <p className={classNames("text-fg-orange text-sm", className)}>
+        {t("Bittensor is not accepting new quantum-resistant accounts right now.")}
+      </p>
+    )
+
   return (
     <div className={classNames("flex flex-col gap-6", className)}>
       <OptionGroup
         legend={t("Signature scheme")}
-        options={schemes}
+        options={acceptedSchemes}
         value={scheme}
         onChange={(next) => onChange(getQuantumCurve(next, rotating))}
       />

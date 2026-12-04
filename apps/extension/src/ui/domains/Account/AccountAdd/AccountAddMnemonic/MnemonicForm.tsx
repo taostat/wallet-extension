@@ -38,6 +38,7 @@ import {
   QuantumResistantCurve,
   QuantumResistantKeyTypeSelector,
 } from "@ui/domains/Account/QuantumResistantKeyTypeSelector"
+import { useAcceptedQuantumProfiles } from "@ui/domains/Account/useAcceptedQuantumProfiles"
 import { useAccounts } from "@ui/state"
 
 import { BackToAddAccountButton } from "../BackToAddAccountButton"
@@ -77,6 +78,7 @@ type FormData = {
 
 export const AccountAddMnemonicForm = () => {
   const { t } = useTranslation()
+  const acceptedQuantumProfiles = useAcceptedQuantumProfiles()
 
   const { data, updateData, onSuccess } = useAccountAddMnemonic()
   const navigate = useNavigate()
@@ -357,7 +359,7 @@ export const AccountAddMnemonicForm = () => {
             <>
               <p className="text-fg-secondary mt-1 text-xs">
                 {t(
-                  "Signs with ML-DSA and works on Bittensor only, with higher fees. It can't sign messages, and some dapps don't support it.",
+                  "Signs with ML-DSA or Falcon and works on Bittensor only, with higher fees. It can't sign messages, and some dapps don't support it.",
                 )}
               </p>
               <QuantumResistantKeyTypeSelector
@@ -366,6 +368,7 @@ export const AccountAddMnemonicForm = () => {
                 onChange={(curve) =>
                   setValue("quantumResistantCurve", curve, { shouldValidate: true })
                 }
+                accepted={acceptedQuantumProfiles}
               />
               <p className="text-fg-secondary mt-2 text-xs">
                 {t(
@@ -401,7 +404,7 @@ export const AccountAddMnemonicForm = () => {
             className="w-[240px]"
             type="submit"
             primary
-            disabled={!isValid}
+            disabled={!isValid || (quantumResistant && acceptedQuantumProfiles?.length === 0)}
             processing={isSubmitting}
             data-testid="account-add-mnemonic-import-button"
           >
