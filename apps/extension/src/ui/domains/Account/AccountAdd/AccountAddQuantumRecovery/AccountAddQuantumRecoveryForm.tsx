@@ -3,7 +3,8 @@ import { getQuantumCurveProfile, isAddressEqual } from "@taostats-wallet/crypto"
 import { ArrowRight } from "@untitledui/icons/ArrowRight"
 import { ParsedQuantumRecovery, parseQuantumRecovery } from "extension-core"
 import { FC, FormEvent, useCallback, useMemo, useState } from "react"
-import { useTranslation } from "react-i18next"
+import { Trans, useTranslation } from "react-i18next"
+import { Link } from "react-router-dom"
 import { Button, FormFieldContainer, FormFieldInputText, FormFieldTextarea } from "taostats-ui"
 
 import { notify, notifyUpdate } from "@taostats/components/Notifications"
@@ -30,7 +31,7 @@ const parse = (input: string): ParsedQuantumRecovery | Error | null => {
 
 /**
  * Imports a quantum-resistant account from the 32-byte seed subtensor derives its keys from, or
- * from a recovery export, which also names the account type.
+ * from a recovery export (tao.app's Export seed, or ours), which also names the account type.
  */
 export const AccountAddQuantumRecoveryForm: FC<AccountAddPageProps> = ({ onSuccess }) => {
   const { t } = useTranslation()
@@ -108,12 +109,21 @@ export const AccountAddQuantumRecoveryForm: FC<AccountAddPageProps> = ({ onSucce
 
   return (
     <form className="flex flex-col gap-8" onSubmit={submit}>
+      <p className="text-fg-secondary -mb-4 text-sm">
+        <Trans t={t}>
+          Moving several accounts from tao.app?{" "}
+          <Link to="/accounts/add/tao-app" className="text-fg-brand hover:underline">
+            Import its backup file
+          </Link>{" "}
+          to bring them all at once.
+        </Trans>
+      </p>
       <FormFieldContainer label={t("Seed or recovery export")} error={input.trim() ? error : null}>
         <FormFieldTextarea
           value={input}
           onChange={(event) => setInput(event.target.value)}
           placeholder={t(
-            "Paste a 32-byte hex seed (0x…), a recovery export, or a 24-word recovery phrase",
+            "Paste a 32-byte hex seed (0x…), a recovery export from tao.app or Taostats, or a 24-word recovery phrase",
           )}
           rows={5}
           spellCheck={false}

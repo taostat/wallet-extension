@@ -84,7 +84,7 @@ function NewAccountMethodButtons() {
         iconLeft={Atom01}
         iconRight={ChevronRight}
         title={t("Import Quantum-Resistant Seed")}
-        subtitle={t("From a hex seed or a recovery export")}
+        subtitle={t("From a hex seed, or a recovery export from tao.app or Taostats")}
         to="/accounts/add/quantum-seed"
       />
       <CtaButton
