@@ -10,6 +10,7 @@ import {
   encryptTaostatsAppImport,
   getAccountPlatformFromAddress,
   getPublicKeyFromSecret,
+  isMlDsaMnemonic,
   isQuantumCurve,
   KeypairCurve,
 } from "@taostats-wallet/crypto"
@@ -27,6 +28,7 @@ import type {
   RequestAccountCreateFromJson,
   RequestAccountExport,
   RequestAccountExportAll,
+  RequestAccountExportQuantumRecovery,
   RequestAccountExternalSetIsPortfolio,
   RequestAccountForget,
   RequestAccountRename,
@@ -39,6 +41,7 @@ import type {
   RequestAddressLookup,
   RequestNextDerivationPath,
   ResponseAccountExport,
+  ResponseAccountExportQuantumRecovery,
   ResponseAccountTaostatsAppImport,
 } from "./types"
 import { genericAsyncSubscription } from "../../handlers/subscriptions"
@@ -50,6 +53,7 @@ import { keyringStore } from "../keyring/store"
 import { getNextDerivationPathForMnemonicId } from "../keyring/utils"
 import { withPjsKeyringPair } from "../keyring/withPjsKeyringPair"
 import { sortAccounts } from "./helpers"
+import { formatQuantumRecoveryExport } from "./quantumRecovery"
 import { getQuantumRecoveryMaster } from "./quantumRecoveryKey"
 import { AccountsCatalogData, emptyCatalog } from "./store.catalog"
 
@@ -152,6 +156,47 @@ export default class AccountsHandler extends ExtensionHandler {
     })
     if (err) throw new Error(val as string)
     return val
+  }
+
+  /**
+   * A quantum-resistant account's recovery export: its recovery phrase if the wallet keeps one,
+   * otherwise the 32-byte seed its keys come from (all an account imported from a seed has).
+   */
+  private async accountExportQuantumRecovery({
+    address,
+    password,
+  }: RequestAccountExportQuantumRecovery): Promise<ResponseAccountExportQuantumRecovery> {
+    await this.stores.password.checkPassword(password)
+
+    // secrets are encrypted with the session password hash, not the plaintext
+    const passwordHash = await this.stores.password.getPassword()
+    assert(passwordHash, "Unauthorised")
+
+    const account = await keyringStore.getAccount(address)
+    assert(isAccountBittensorQuantum(account), "Not a quantum-resistant account")
+
+    walletAnalytics.capture("account export", { type: account.curve, mode: "recovery" })
+
+    if (account.mnemonicId && !account.derivationPath) {
+      const phrase = await keyringStore.getMnemonicText(account.mnemonicId, passwordHash)
+      // recovery exports hold 24-word phrases only; any other phrase falls back to the seed
+      if (isMlDsaMnemonic(phrase))
+        return {
+          exported: formatQuantumRecoveryExport(account.curve, { kind: "mnemonic", phrase }),
+        }
+    }
+
+    const secretKey = await keyringStore.getAccountSecretKey(address, passwordHash)
+    try {
+      return {
+        exported: formatQuantumRecoveryExport(account.curve, {
+          kind: "seed",
+          seedHex: u8aToHex(secretKey) as `0x${string}`,
+        }),
+      }
+    } finally {
+      secretKey.fill(0)
+    }
   }
 
   private async accountTaostatsAppImport({
@@ -420,6 +465,8 @@ export default class AccountsHandler extends ExtensionHandler {
         return this.accountForget(request as RequestAccountForget)
       case "pri(accounts.export)":
         return this.accountExport(request as RequestAccountExport)
+      case "pri(accounts.export.quantumRecovery)":
+        return this.accountExportQuantumRecovery(request as RequestAccountExportQuantumRecovery)
       case "pri(accounts.export.all)":
         return this.accountExportAll(request as RequestAccountExportAll)
       case "pri(accounts.taostatsAppImport)":

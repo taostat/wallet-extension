@@ -105,6 +105,8 @@ export const api: MessageTypes = {
   accountForget: (address) => messageService.sendMessage("pri(accounts.forget)", { address }),
   accountExport: (address, password, exportPw) =>
     messageService.sendMessage("pri(accounts.export)", { address, password, exportPw }),
+  accountExportQuantumRecovery: (address, password) =>
+    messageService.sendMessage("pri(accounts.export.quantumRecovery)", { address, password }),
   accountExportAll: (password, exportPw) =>
     messageService.sendMessage("pri(accounts.export.all)", { password, exportPw }),
   accountTaostatsAppImport: (address, password, pin) =>
