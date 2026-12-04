@@ -1,8 +1,8 @@
 import {
-  deriveFixedMlDsaKeypair,
-  deriveRotatingMlDsaKeypair,
-  getFixedMlDsaAccountId,
-  getRotatingMlDsaAccountId,
+  deriveQuantumKeypair,
+  getQuantumAccountId,
+  getQuantumCurveProfile,
+  isQuantumCurve,
 } from "../mldsa"
 import { entropyToSeed, getDevSeed, mnemonicToEntropy } from "../mnemonic"
 import { AccountPlatform, KeypairCurve } from "../types"
@@ -11,6 +11,8 @@ import { deriveEd25519, getPublicKeyEd25519 } from "./deriveEd25519"
 import { deriveSr25519, getPublicKeySr25519 } from "./deriveSr25519"
 
 export const deriveKeypair = (seed: Uint8Array, derivationPath: string, curve: KeypairCurve) => {
+  if (isQuantumCurve(curve)) return deriveQuantumKeypair(seed, derivationPath, curve)
+
   switch (curve) {
     case "sr25519":
       return deriveSr25519(seed, derivationPath)
@@ -18,10 +20,6 @@ export const deriveKeypair = (seed: Uint8Array, derivationPath: string, curve: K
       return deriveEd25519(seed, derivationPath)
     case "ecdsa":
       return deriveEcdsa(seed, derivationPath)
-    case "bittensor-mldsa65":
-      return deriveFixedMlDsaKeypair(seed, derivationPath)
-    case "bittensor-mldsa65-rotating":
-      return deriveRotatingMlDsaKeypair(seed, derivationPath)
     case "bitcoin-ecdsa":
     case "bitcoin-ed25519":
       throw new Error("deriveKeypair is not implemented for Bitcoin")
@@ -31,6 +29,9 @@ export const deriveKeypair = (seed: Uint8Array, derivationPath: string, curve: K
 }
 
 export const getPublicKeyFromSecret = (secretKey: Uint8Array, curve: KeypairCurve): Uint8Array => {
+  const quantumProfile = getQuantumCurveProfile(curve)
+  if (quantumProfile) return getQuantumAccountId(secretKey, quantumProfile)
+
   switch (curve) {
     case "ecdsa":
       return getPublicKeyEcdsa(secretKey)
@@ -38,10 +39,6 @@ export const getPublicKeyFromSecret = (secretKey: Uint8Array, curve: KeypairCurv
       return getPublicKeySr25519(secretKey)
     case "ed25519":
       return getPublicKeyEd25519(secretKey)
-    case "bittensor-mldsa65":
-      return getFixedMlDsaAccountId(secretKey)
-    case "bittensor-mldsa65-rotating":
-      return getRotatingMlDsaAccountId(secretKey)
     case "bitcoin-ecdsa":
     case "bitcoin-ed25519":
       throw new Error("getPublicKeyFromSecret is not implemented for Bitcoin")

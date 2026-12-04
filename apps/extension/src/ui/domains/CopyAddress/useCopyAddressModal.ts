@@ -1,6 +1,6 @@
 import { bind } from "@react-rxjs/core"
 import { detectAddressEncoding, encodeAnyAddress, normalizeAddress } from "@taostats-wallet/crypto"
-import { isAccountBittensorMlDsaRotating } from "extension-core"
+import { isAccountBittensorQuantumRotating } from "extension-core"
 import { useCallback } from "react"
 import { BehaviorSubject } from "rxjs"
 
@@ -29,7 +29,7 @@ export const useCopyAddressModal = () => {
       // a rotating account must be registered before it can receive, so the wizard checks that first
       const mustCheckRegistration =
         !!opts.address &&
-        isAccountBittensorMlDsaRotating(accountsMap[normalizeAddress(opts.address)])
+        isAccountBittensorQuantumRotating(accountsMap[normalizeAddress(opts.address)])
 
       // skip wizard if we have all information we need, unless qr is explicitely requested
       if (opts?.address && !opts.qr && !mustCheckRegistration) {

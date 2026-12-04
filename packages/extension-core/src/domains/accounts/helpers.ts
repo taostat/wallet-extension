@@ -11,7 +11,7 @@ import {
   getAccountGenesisHash,
   isAccountAddressEthereum,
   isAccountAddressSs58,
-  isAccountBittensorMlDsa,
+  isAccountBittensorQuantum,
   isAccountLedgerPolkadotGeneric,
   isAccountPlatformPolkadot,
 } from "@taostats-wallet/keyring"
@@ -140,6 +140,10 @@ export const getDerivationPathForCurve = (curve: KeypairCurve, accountIndex?: nu
     // one account per recovery phrase
     case "bittensor-mldsa65":
     case "bittensor-mldsa65-rotating":
+    case "bittensor-falcon512":
+    case "bittensor-falcon512-rotating":
+    case "bittensor-falcon1024":
+    case "bittensor-falcon1024-rotating":
       return ""
 
     default:
@@ -160,7 +164,7 @@ const isAccountCompatibleWithDotNetwork = (chain: DotNetwork, account: Account) 
   // except ethereum ledger accounts which can't sign substrate payloads
   if (account.type === "ledger-ethereum") return false
   // quantum-resistant accounts only exist on Bittensor
-  if (isAccountBittensorMlDsa(account)) return isBittensorNetworkId(chain.id)
+  if (isAccountBittensorQuantum(account)) return isBittensorNetworkId(chain.id)
 
   // check if account is compatible with chain specifics
   const genesisHash = getAccountGenesisHash(account)

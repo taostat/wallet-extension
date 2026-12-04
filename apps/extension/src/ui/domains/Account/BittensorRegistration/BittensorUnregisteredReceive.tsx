@@ -1,7 +1,7 @@
 // Adapted from Talisman Wallet (GPL-3.0)
 import { encodeMlDsaReceivingAddress, hex } from "@taostats-wallet/crypto"
 import { Copy01 } from "@untitledui/icons/Copy01"
-import { Account, isAccountBittensorMlDsaRotating } from "extension-core"
+import { Account, isAccountBittensorQuantumRotating } from "extension-core"
 import { FC, useMemo } from "react"
 import { useTranslation } from "react-i18next"
 import { Button, useOpenClose } from "taostats-ui"
@@ -46,7 +46,7 @@ export const BittensorUnregisteredReceive: FC<{
   const { open } = useBittensorRegisterModal()
   const receivingAddress = useOpenClose()
 
-  if (!isAccountBittensorMlDsaRotating(account)) return null
+  if (!isAccountBittensorQuantumRotating(account)) return null
 
   if (registration === "unknown")
     return (

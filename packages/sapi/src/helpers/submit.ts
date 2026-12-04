@@ -2,10 +2,7 @@ import { SignerPayloadJSON } from "@polkadot/types/types"
 
 import { Chain } from "./types"
 
-export type ScaleApiSubmitMode =
-  | "default"
-  | "bittensor-mev-shield"
-  | "bittensor-taostats-shield"
+export type ScaleApiSubmitMode = "default" | "bittensor-mev-shield" | "bittensor-taostats-shield"
 
 export const submit = async (
   chain: Chain,

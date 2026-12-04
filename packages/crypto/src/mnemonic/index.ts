@@ -8,7 +8,7 @@ import { wordlist } from "@scure/bip39/wordlists/english.js"
 import { whenBittensorCoreLoaded } from "@taostats-wallet/bittensor-core-wasm"
 
 import type { KeypairCurve } from "../types"
-import { isMlDsaCurve } from "../mldsa/curves"
+import { isQuantumCurve } from "../mldsa/curves"
 import { pbkdf2 } from "../utils"
 
 export const mnemonicToEntropy = (mnemonic: string) => {
@@ -53,6 +53,10 @@ const getSeedDerivationType = (curve: KeypairCurve): SeedDerivationType => {
       return "substrate"
     case "bittensor-mldsa65":
     case "bittensor-mldsa65-rotating":
+    case "bittensor-falcon512":
+    case "bittensor-falcon512-rotating":
+    case "bittensor-falcon1024":
+    case "bittensor-falcon1024-rotating":
       return "classic"
     case "bitcoin-ecdsa":
     case "bitcoin-ed25519":
@@ -69,7 +73,7 @@ export const entropyToSeed = async (
   curve: KeypairCurve,
   password?: string,
 ) => {
-  if (isMlDsaCurve(curve)) {
+  if (isQuantumCurve(curve)) {
     if (entropy.length !== MLDSA_ENTROPY_LENGTH)
       throw new Error("Quantum-resistant accounts require a 24-word recovery phrase")
     // their keys come from the WASM module, which the background script loads at startup

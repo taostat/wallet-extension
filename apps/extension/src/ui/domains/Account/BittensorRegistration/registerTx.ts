@@ -1,6 +1,8 @@
 // Adapted from Talisman Wallet (GPL-3.0)
+import { hex } from "@taostats-wallet/crypto"
 import { ScaleApi } from "@taostats-wallet/sapi"
-import { FixedSizeBinary } from "@taostats-wallet/scale"
+
+import { getQuantumRegistrationDescriptor } from "../../SendFunds/receivingAddress"
 
 /** The deposit governance set, else the runtime's default */
 export const getRegistrationDeposit = async (sapi: ScaleApi) =>
@@ -22,10 +24,6 @@ export const getRegisterPayload = ({
   descriptor: `0x${string}`
   deposit: bigint
 }) => {
-  const version = Number.parseInt(descriptor.slice(2, 4), 16)
-  const algorithm = Number.parseInt(descriptor.slice(4, 6), 16)
-  const initialCommitment = FixedSizeBinary.fromHex(`0x${descriptor.slice(6)}`)
-
   return sapi.getExtrinsicPayload(
     "Utility",
     "batch_all",
@@ -35,10 +33,7 @@ export const getRegisterPayload = ({
           max_deposit: deposit,
         }),
         sapi.getDecodedCall("HashedAccounts", "register", {
-          descriptor: {
-            type: "MlDsa65",
-            value: { version, algorithm, initial_commitment: initialCommitment },
-          },
+          descriptor: getQuantumRegistrationDescriptor(hex.decode(descriptor.slice(2))),
         }),
       ],
     },

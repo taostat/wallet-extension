@@ -7,7 +7,7 @@ import { SignerPayloadJSON } from "@polkadot/types/types"
 import { hexToU8a, u8aToHex } from "@polkadot/util"
 import {
   encodeAddressSs58,
-  getRotatingMlDsaAccountId,
+  getQuantumAccountId,
   MLDSA_FIXED_PROFILE,
   MLDSA_ROTATING_PROFILE,
 } from "@taostats-wallet/crypto"
@@ -46,7 +46,7 @@ const MASTER_ACCOUNT_ID = hexToU8a(
 const masterTransfer = { ...fixture.payload, address: encodeAddressSs58(MASTER_ACCOUNT_ID, 42) }
 const rotatingTransfer = {
   ...fixture.payload,
-  address: encodeAddressSs58(getRotatingMlDsaAccountId(MASTER), 42),
+  address: encodeAddressSs58(getQuantumAccountId(MASTER, MLDSA_ROTATING_PROFILE), 42),
 }
 // length prefix (3) ‖ 0x84 ‖ MultiAddress::Raw ‖ compact proof length (2)
 const PROOF_START = 6
@@ -114,7 +114,7 @@ describe("signMlDsaExtrinsic", () => {
     const proof = hexToU8a(signed.signedTransaction).subarray(PROOF_START, PROOF_END)
 
     // header: account id (32) ‖ version ‖ profile ‖ generation (u64 LE)
-    expect(proof.subarray(0, 32)).toEqual(getRotatingMlDsaAccountId(MASTER))
+    expect(proof.subarray(0, 32)).toEqual(getQuantumAccountId(MASTER, MLDSA_ROTATING_PROFILE))
     expect(proof[33]).toBe(MLDSA_ROTATING_PROFILE)
     expect(new DataView(proof.buffer, proof.byteOffset + 34, 8).getBigUint64(0, true)).toBe(3n)
   })

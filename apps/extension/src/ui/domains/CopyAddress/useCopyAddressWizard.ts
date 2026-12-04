@@ -18,7 +18,7 @@ import {
   Account,
   Address,
   getAccountGenesisHash,
-  isAccountBittensorMlDsa,
+  isAccountBittensorQuantum,
   isAccountCompatibleWithNetwork,
 } from "extension-core"
 import { log } from "extension-shared"
@@ -188,7 +188,7 @@ export const useCopyAddressWizardProvider = ({ inputs }: { inputs: CopyAddressWi
         setStateAndUpdateRoute({ address, networkId: chainId })
       } else if (
         state.networkId === null &&
-        isAccountBittensorMlDsa(accounts.find((a) => isAddressEqual(a.address, address)))
+        isAccountBittensorQuantum(accounts.find((a) => isAddressEqual(a.address, address)))
       )
         // the generic format would be an address for networks this account can't use
         setStateAndUpdateRoute({ address, networkId: undefined })

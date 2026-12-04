@@ -1,4 +1,4 @@
-// Signing with Bittensor quantum-resistant (ML-DSA-65) accounts.
+// Signing with Bittensor quantum-resistant (ML-DSA-65, Falcon-512 and Falcon-1024) accounts.
 // Adapted from Talisman Wallet (GPL-3.0)
 import { TypeRegistry } from "@polkadot/types"
 import { Codec, SignerPayloadJSON } from "@polkadot/types/types"
@@ -7,10 +7,10 @@ import { xxhashAsU8a } from "@polkadot/util-crypto"
 import {
   blake2b256,
   decodeSs58Address,
-  getFixedMlDsaAccountId,
-  getRotatingMlDsaAccountId,
+  getQuantumAccountId,
+  getQuantumProfileScheme,
   MLDSA_FIXED_PROFILE,
-  MlDsaProfile,
+  QuantumProfile,
   signMlDsaTransaction,
 } from "@taostats-wallet/crypto"
 import {
@@ -32,10 +32,14 @@ export const MLDSA_UNSUPPORTED_RUNTIME_ERROR =
   "This network does not accept quantum-resistant accounts"
 export const MLDSA_DISABLED_ERROR = "Quantum-resistant accounts are switched off on this network"
 
-/** Whether the runtime's metadata says it accepts ML-DSA-65 accounts of `profile` */
-export const acceptsMlDsaProfile = (registry: TypeRegistry, profile: MlDsaProfile) => {
+/** Whether the runtime's metadata says it accepts quantum-resistant accounts of `profile` */
+export const acceptsMlDsaProfile = (registry: TypeRegistry, profile: QuantumProfile) => {
+  const constantName =
+    getQuantumProfileScheme(profile) === "mldsa65"
+      ? "MldsaAccountProfiles"
+      : "FalconAccountProfiles"
   const pallet = registry.metadata.pallets.find(({ name }) => name.eq("HashedAccounts"))
-  const constant = pallet?.constants.find(({ name }) => name.eq("MldsaAccountProfiles"))
+  const constant = pallet?.constants.find(({ name }) => name.eq(constantName))
   if (!constant) return false
 
   // `[u8; N]` today, maybe `Vec<u8>` later: both decode to the profile ids, with no length prefix
@@ -55,22 +59,19 @@ export const SCALE_TRUE = "0x01"
 export const MLDSA_SIGNER_MISMATCH_ERROR = "The key does not belong to the signing account"
 
 /**
- * ML-DSA signs the whole payload, never its hash, and the extrinsic carries the proof in its signer
+ * ML-DSA and Falcon sign the whole payload, never its hash, and the extrinsic carries the proof in its signer
  * field (`MultiAddress::Raw`). The signature field holds a fixed placeholder.
  */
 export const signMlDsaExtrinsic = (
   registry: TypeRegistry,
   payload: SignerPayloadJSON,
   master: Uint8Array,
-  profile: MlDsaProfile = MLDSA_FIXED_PROFILE,
+  profile: QuantumProfile = MLDSA_FIXED_PROFILE,
   generation?: bigint,
 ): SignedExtrinsic => {
   if (!acceptsMlDsaProfile(registry, profile)) throw new Error(MLDSA_UNSUPPORTED_RUNTIME_ERROR)
 
-  const accountId =
-    profile === MLDSA_FIXED_PROFILE
-      ? getFixedMlDsaAccountId(master)
-      : getRotatingMlDsaAccountId(master)
+  const accountId = getQuantumAccountId(master, profile)
   const [signer] = decodeSs58Address(payload.address)
   if (!u8aEq(accountId, signer)) throw new Error(MLDSA_SIGNER_MISMATCH_ERROR)
 

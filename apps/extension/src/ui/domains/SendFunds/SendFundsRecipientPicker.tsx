@@ -14,7 +14,7 @@ import { Eye } from "@untitledui/icons/Eye"
 import { Home01 } from "@untitledui/icons/Home01"
 import { User01 } from "@untitledui/icons/User01"
 import {
-  isAccountBittensorMlDsa,
+  isAccountBittensorQuantum,
   isAccountCompatibleWithNetwork,
   isAccountOwned,
   isAddressCompatibleWithNetwork,
@@ -128,7 +128,7 @@ export const SendFundsRecipientPicker = () => {
       isAddressCompatibleWithNetwork(network, address) &&
       !allAccounts.some(
         (account) =>
-          isAccountBittensorMlDsa(account) &&
+          isAccountBittensorQuantum(account) &&
           isAddressEqual(account.address, address) &&
           !isAccountCompatibleWithNetwork(network, account),
       )

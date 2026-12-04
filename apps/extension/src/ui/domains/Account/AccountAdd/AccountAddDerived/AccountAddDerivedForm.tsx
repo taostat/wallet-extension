@@ -2,7 +2,8 @@ import { yupResolver } from "@hookform/resolvers/yup"
 import { useQuery } from "@tanstack/react-query"
 import {
   AccountPlatform,
-  isMlDsaCurve,
+  isQuantumCurve,
+  isRotatingQuantumCurve,
   isValidDerivationPath,
   KeypairCurve,
 } from "@taostats-wallet/crypto"
@@ -42,6 +43,7 @@ import {
 import { AccountIcon } from "@ui/domains/Account/AccountIcon"
 import { AccountPlatformSelector } from "@ui/domains/Account/AccountPlatformSelector"
 import {
+  DEFAULT_QUANTUM_RESISTANT_CURVE,
   QuantumResistantCurve,
   QuantumResistantKeyTypeSelector,
 } from "@ui/domains/Account/QuantumResistantKeyTypeSelector"
@@ -118,11 +120,12 @@ const AccountAddDerivedFormInner: FC<AccountAddPageProps> = ({ onSuccess }) => {
       | undefined
   }, [params])
 
-  // quantum-resistant (ML-DSA-65) Bittensor account: one per 24-word phrase, no derivation path
+  // quantum-resistant (ML-DSA or Falcon) Bittensor account: one per 24-word phrase and type, no
+  // derivation path
   const curveParam = params.get("curve") as KeypairCurve | null
-  const isQuantumResistant = !!curveParam && isMlDsaCurve(curveParam)
+  const isQuantumResistant = !!curveParam && isQuantumCurve(curveParam)
   const [quantumResistantCurve, setQuantumResistantCurve] = useState<QuantumResistantCurve>(
-    curveParam === "bittensor-mldsa65-rotating" ? curveParam : "bittensor-mldsa65",
+    curveParam && isQuantumCurve(curveParam) ? curveParam : DEFAULT_QUANTUM_RESISTANT_CURVE,
   )
 
   const mnemonics = useMnemonics()
@@ -155,10 +158,9 @@ const AccountAddDerivedFormInner: FC<AccountAddPageProps> = ({ onSuccess }) => {
               if (allAccounts.some((a) => a.address === address))
                 return ctx.createError({
                   path: "mnemonicId",
-                  message:
-                    quantumResistantCurve === "bittensor-mldsa65-rotating"
-                      ? t("This recovery phrase already has a rotating quantum-resistant account.")
-                      : t("This recovery phrase already has a standard quantum-resistant account."),
+                  message: isRotatingQuantumCurve(quantumResistantCurve)
+                    ? t("This recovery phrase already has a rotating account of this type.")
+                    : t("This recovery phrase already has a standard account of this type."),
                 })
               return true
             } catch (err) {

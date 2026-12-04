@@ -1,11 +1,13 @@
+import type { QuantumCurve } from "@taostats-wallet/crypto"
 import {
   detectAddressEncoding,
   getAccountPlatformFromAddress,
   getAccountPlatformFromCurve,
-  getMlDsaCurveProfile,
+  getQuantumCurveProfile,
   isBitcoinAddress,
   isEthereumAddress,
-  isMlDsaCurve,
+  isQuantumCurve,
+  isRotatingQuantumCurve,
 } from "@taostats-wallet/crypto"
 
 import type { Account, AccountKeypair, AccountLedgerPolkadot, AccountType } from "./account"
@@ -161,25 +163,22 @@ export const isAccountLedgerPolkadotLegacy = (
   return isAccountOfType(account, "ledger-polkadot") && !!account.genesisHash
 }
 
-/** A Bittensor quantum-resistant account, signing with ML-DSA-65 (a fixed or a rotating key) */
-export const isAccountBittensorMlDsa = (
+/** A Bittensor quantum-resistant account, signing with ML-DSA or Falcon (a fixed or a rotating key) */
+export const isAccountBittensorQuantum = (
   account: Account | null | undefined,
-): account is AccountKeypair & { curve: "bittensor-mldsa65" | "bittensor-mldsa65-rotating" } =>
-  isAccountOfType(account, "keypair") && isMlDsaCurve(account.curve)
+): account is AccountKeypair & { curve: QuantumCurve } =>
+  isAccountOfType(account, "keypair") && isQuantumCurve(account.curve)
 
 /** A Bittensor quantum-resistant account whose key changes after every transaction */
-export const isAccountBittensorMlDsaRotating = (
+export const isAccountBittensorQuantumRotating = (
   account: Account | null | undefined,
-): account is AccountKeypair & {
-  curve: "bittensor-mldsa65-rotating"
-  mlDsaDescriptor: `0x${string}`
-} =>
+): account is AccountKeypair & { curve: QuantumCurve; mlDsaDescriptor: `0x${string}` } =>
   isAccountOfType(account, "keypair") &&
-  account.curve === "bittensor-mldsa65-rotating" &&
+  isRotatingQuantumCurve(account.curve) &&
   !!account.mlDsaDescriptor
 
-export const getAccountMlDsaProfile = (account: Account | null | undefined) =>
-  isAccountOfType(account, "keypair") ? getMlDsaCurveProfile(account.curve) : null
+export const getAccountQuantumProfile = (account: Account | null | undefined) =>
+  isAccountOfType(account, "keypair") ? getQuantumCurveProfile(account.curve) : null
 
 type AccountBitcoin = Extract<Account, { type: (typeof ACCOUNT_TYPES_BITCOIN)[number] }>
 export const isAccountBitcoin = (

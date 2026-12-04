@@ -5,10 +5,15 @@ import {
   decodeMlDsaReceivingAddress,
   decodeReceivingAddress,
   encodeMlDsaReceivingAddress,
-  getFixedMlDsaAccountId,
+  FALCON512_FIXED_PROFILE,
+  FALCON512_ROTATING_PROFILE,
+  FALCON1024_FIXED_PROFILE,
+  FALCON1024_ROTATING_PROFILE,
   getMlDsaAccountId,
-  getRotatingMlDsaAccountId,
-  getRotatingMlDsaDescriptor,
+  getQuantumAccountId,
+  getQuantumCurve,
+  getQuantumCurveProfile,
+  getRotatingQuantumDescriptor,
   isMlDsaMnemonic,
   MLDSA_FIXED_PROFILE,
   MLDSA_ROTATING_PROFILE,
@@ -54,7 +59,7 @@ it.each([CURVE, ROTATING_CURVE] as const)(
 
 describe("fixed ML-DSA-65 accounts", () => {
   it("derives the reference account, whose key search skips account ids that are curve points", () => {
-    const accountId = getFixedMlDsaAccountId(REFERENCE_MASTER)
+    const accountId = getQuantumAccountId(REFERENCE_MASTER, MLDSA_FIXED_PROFILE)
 
     // the reference master's first three keys give account ids that are curve points
     expect(hex.encode(accountId)).toBe(
@@ -89,7 +94,9 @@ describe("fixed ML-DSA-65 accounts", () => {
 
   it("rejects a master seed that is not 32 bytes", () => {
     for (const length of [0, 16, 64])
-      expect(() => getFixedMlDsaAccountId(new Uint8Array(length))).toThrow("32 bytes")
+      expect(() => getQuantumAccountId(new Uint8Array(length), MLDSA_FIXED_PROFILE)).toThrow(
+        "32 bytes",
+      )
   })
 
   it("accepts 24-word phrases only", async () => {
@@ -102,7 +109,9 @@ describe("fixed ML-DSA-65 accounts", () => {
     const proof = sign(MLDSA_FIXED_PROFILE)
 
     expect(proof.length).toBe(MLDSA_SIGNER_ADDRESS_LENGTH)
-    expect(proof.subarray(0, 32)).toEqual(getFixedMlDsaAccountId(REFERENCE_MASTER))
+    expect(proof.subarray(0, 32)).toEqual(
+      getQuantumAccountId(REFERENCE_MASTER, MLDSA_FIXED_PROFILE),
+    )
     expect(verifyMlDsaTransaction(proof, PAYLOAD)).toBe(true)
     expect(verifyMlDsaTransaction(proof, new Uint8Array(300))).toBe(false)
   })
@@ -124,11 +133,11 @@ describe("rotating ML-DSA-65 accounts", () => {
     const second = parseMlDsaProof(sign(MLDSA_ROTATING_PROFILE, 1n))
 
     expect(second.accountId).toEqual(first.accountId)
-    expect(first.accountId).toEqual(getRotatingMlDsaAccountId(REFERENCE_MASTER))
+    expect(first.accountId).toEqual(getQuantumAccountId(REFERENCE_MASTER, MLDSA_ROTATING_PROFILE))
     expect(second.publicKey).not.toEqual(first.publicKey)
     expect(first.nextCommitment).toEqual(getMlDsaCommitment(second.publicKey))
     // the descriptor commits to the first key, and the account id to the descriptor
-    const descriptor = getRotatingMlDsaDescriptor(REFERENCE_MASTER)
+    const descriptor = getRotatingQuantumDescriptor(REFERENCE_MASTER, MLDSA_ROTATING_PROFILE)
     expect(descriptor).toEqual(
       Uint8Array.from([2, MLDSA_ROTATING_PROFILE, ...getMlDsaCommitment(first.publicKey)]),
     )
@@ -174,7 +183,7 @@ describe("rotating ML-DSA-65 accounts", () => {
   })
 
   it("round-trips its receiving address, and rejects a damaged one", () => {
-    const descriptor = getRotatingMlDsaDescriptor(REFERENCE_MASTER)
+    const descriptor = getRotatingQuantumDescriptor(REFERENCE_MASTER, MLDSA_ROTATING_PROFILE)
     const address = encodeMlDsaReceivingAddress(descriptor)
 
     // checked against Python's hashlib.blake2b and base64.urlsafe_b64encode
@@ -189,6 +198,83 @@ describe("rotating ML-DSA-65 accounts", () => {
         Uint8Array.from([2, MLDSA_FIXED_PROFILE, ...descriptor.subarray(2)]),
       ),
     ).toThrow()
+  })
+})
+
+describe.each([
+  // subtensor v497 sdk/bittensor-core/src/keys/falcon.rs, recovery vectors for ABANDON_ART
+  {
+    scheme: "falcon512",
+    fixed: [FALCON512_FIXED_PROFILE, "5E4K2QqtgunUxVAq6H5aXPeVw3TSmRECei3voYM5zVNbpSYS"],
+    rotating: [FALCON512_ROTATING_PROFILE, "5DvQ46TL3ozmzCALgWEeZASZMqBs7YD53dRHBB4a5bbzjRSJ"],
+    proofLength: 1669,
+  },
+  {
+    scheme: "falcon1024",
+    fixed: [FALCON1024_FIXED_PROFILE, "5GtkHzJ1aq8hrAzq3baviawc8tr8fPhwCrbdMiyLUo4R8kkG"],
+    rotating: [FALCON1024_ROTATING_PROFILE, "5DG14D3g6n5gbhBvaUysEASNGzHKRhZc4748BzsvQRbbxcSy"],
+    proofLength: 3179,
+  },
+] as const)("$scheme accounts", ({ scheme, fixed, rotating, proofLength }) => {
+  it.each([
+    ["standard", false, fixed],
+    ["rotating", true, rotating],
+  ] as const)("derive the reference %s account from a phrase", async (_, isRotating, vector) => {
+    const curve = getQuantumCurve(scheme, isRotating)
+    const seed = await entropyToSeed(mnemonicToEntropy(ABANDON_ART), curve)
+    const { secretKey, publicKey, address } = deriveKeypair(seed, "", curve)
+
+    expect(getQuantumCurveProfile(curve)).toBe(vector[0])
+    expect(address).toBe(vector[1])
+    expect(getPublicKeyFromSecret(secretKey, curve)).toEqual(publicKey)
+    await expect(addressFromMnemonic(ABANDON_ABOUT, "", curve)).rejects.toThrow("24-word")
+  })
+
+  it("gives one phrase a different account per scheme and mode", async () => {
+    const addresses = await Promise.all(
+      [CURVE, ROTATING_CURVE, getQuantumCurve(scheme, false), getQuantumCurve(scheme, true)].map(
+        (curve) => addressFromMnemonic(ABANDON_ART, "", curve),
+      ),
+    )
+
+    expect(new Set(addresses).size).toBe(4)
+  })
+
+  it.each([
+    ["standard", fixed[0], undefined],
+    ["rotating", rotating[0], 3n],
+  ] as const)(
+    "signs %s transactions into proofs of the scheme's size",
+    (_, profile, generation) => {
+      const proof = signMlDsaTransaction(REFERENCE_MASTER, profile, generation, PAYLOAD)
+
+      expect(proof.length).toBe(proofLength)
+      expect(proof.subarray(0, 32)).toEqual(getQuantumAccountId(REFERENCE_MASTER, profile))
+      expect(proof[32]).toBe(2)
+      expect(proof[33]).toBe(profile)
+      expect(new DataView(proof.buffer, proof.byteOffset + 34, 8).getBigUint64(0, true)).toBe(
+        generation ?? 0n,
+      )
+    },
+  )
+
+  it("refuses to sign as a rotating account without the generation", () => {
+    expect(() => signMlDsaTransaction(REFERENCE_MASTER, rotating[0], undefined, PAYLOAD)).toThrow(
+      "key generation",
+    )
+  })
+
+  it("round-trips its rotating account's receiving address to its account", () => {
+    const descriptor = getRotatingQuantumDescriptor(REFERENCE_MASTER, rotating[0])
+    const address = encodeMlDsaReceivingAddress(descriptor)
+
+    expect(descriptor.subarray(0, 2)).toEqual(Uint8Array.of(2, rotating[0]))
+    // Falcon account ids hash the descriptor under their own domain
+    const { kind, accountId } = decodeReceivingAddress(address)
+    expect(kind).toBe("mldsa")
+    expect(accountId).toEqual(getQuantumAccountId(REFERENCE_MASTER, rotating[0]))
+    expect(getMlDsaAccountId(descriptor)).toEqual(accountId)
+    expect(() => getRotatingQuantumDescriptor(REFERENCE_MASTER, fixed[0])).toThrow("rotating")
   })
 })
 
@@ -208,12 +294,14 @@ describe("receiving addresses", () => {
   })
 
   it("decodes a rotating quantum-resistant account's address to its account", () => {
-    const address = encodeMlDsaReceivingAddress(getRotatingMlDsaDescriptor(REFERENCE_MASTER))
+    const address = encodeMlDsaReceivingAddress(
+      getRotatingQuantumDescriptor(REFERENCE_MASTER, MLDSA_ROTATING_PROFILE),
+    )
 
     const { kind, accountId } = decodeReceivingAddress(address)
 
     expect(kind).toBe("mldsa")
-    expect(accountId).toEqual(getRotatingMlDsaAccountId(REFERENCE_MASTER))
+    expect(accountId).toEqual(getQuantumAccountId(REFERENCE_MASTER, MLDSA_ROTATING_PROFILE))
   })
 
   it("rejects a damaged hashed address", () => {

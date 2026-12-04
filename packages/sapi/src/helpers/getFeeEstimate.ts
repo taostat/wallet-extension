@@ -33,9 +33,9 @@ export const getFeeEstimate = async (
   // TODO do this without PJS / registry => waiting for @polkadot-api/tx-utils
   const registry = getTypeRegistry(chain, payload)
 
-  // Bittensor ML-DSA accounts put a 5 KB proof in the signer field: fees depend on the encoded
-  // length, so price an extrinsic of that size
-  const mlDsaProfile = await chain.connector.getMlDsaProfile(payload.address)
+  // Bittensor quantum-resistant accounts put a proof of 1.7 to 5.4 KB in the signer field: fees
+  // depend on the encoded length, so price an extrinsic of that size
+  const mlDsaProfile = await chain.connector.getQuantumProfile(payload.address)
   if (mlDsaProfile) {
     const signedTx = createMlDsaTx(
       getMlDsaFeeEstimateProof(AccountId().enc(payload.address), mlDsaProfile),

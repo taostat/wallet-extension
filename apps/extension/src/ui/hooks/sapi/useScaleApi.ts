@@ -8,7 +8,7 @@ import { getMetadataRpcFromDef } from "extension-core"
 import { api } from "@ui/api"
 import { useDotNetwork, useToken } from "@ui/state"
 
-import { getMlDsaProfile } from "./getMlDsaProfile"
+import { getQuantumProfile } from "./getQuantumProfile"
 
 /**
  * useScaleApi instantiates a ScaleApi object for a given chainIdOrHash, specVersion, and blockHash.
@@ -37,7 +37,7 @@ export const useScaleApi = (
         {
           chainId: chain.id,
           send: (...args) => api.subSend(chain.id, ...args),
-          getMlDsaProfile,
+          getQuantumProfile,
           submit: api.subSubmit,
           submitWithBittensorMevShield: api.subSubmitWithBittensorMevShield,
           submitWithTaostatsShield: api.subSubmitWithTaostatsShield,

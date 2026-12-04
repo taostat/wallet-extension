@@ -8,7 +8,7 @@ import { SignerPayloadJSON } from "extension-core"
 import { log } from "extension-shared"
 
 import { api } from "@ui/api"
-import { getMlDsaProfile } from "@ui/hooks/sapi/getMlDsaProfile"
+import { getQuantumProfile } from "@ui/hooks/sapi/getQuantumProfile"
 import { useNetworkByGenesisHash, useToken } from "@ui/state"
 import { getFrontendTypeRegistry } from "@ui/util/getFrontendTypeRegistry"
 
@@ -71,7 +71,7 @@ const getSubstratePayloadMetadata = async ({
             {
               chainId: network.id,
               send: (...args) => api.subSend(network.id, ...args),
-              getMlDsaProfile,
+              getQuantumProfile,
               submit: api.subSubmit,
               submitWithBittensorMevShield: api.subSubmitWithBittensorMevShield,
               submitWithTaostatsShield: api.subSubmitWithTaostatsShield,

@@ -1,6 +1,6 @@
 // Adapted from Talisman Wallet (GPL-3.0)
 import { queryOptions, useQueries, useQuery } from "@tanstack/react-query"
-import { Account, BITTENSOR_NETWORK_IDS, isAccountBittensorMlDsaRotating } from "extension-core"
+import { Account, BITTENSOR_NETWORK_IDS, isAccountBittensorQuantumRotating } from "extension-core"
 import { useMemo } from "react"
 
 import { api } from "@ui/api"
@@ -52,7 +52,7 @@ export const useBittensorRegistration = (
   account: Account | null | undefined,
   networkId: string | null | undefined,
 ): BittensorRegistration => {
-  const isRotating = isAccountBittensorMlDsaRotating(account)
+  const isRotating = isAccountBittensorQuantumRotating(account)
   const isBittensor = !!networkId && BITTENSOR_NETWORK_IDS.includes(networkId)
   const { data } = useQuery(
     isRegisteredQueryOptions(
@@ -73,7 +73,7 @@ export const useUnregisteredRotatingAddresses = (
   networkIds: readonly string[] = BITTENSOR_NETWORK_IDS,
 ) => {
   const rotatingAddresses = useMemo(
-    () => accounts.filter(isAccountBittensorMlDsaRotating).map((account) => account.address),
+    () => accounts.filter(isAccountBittensorQuantumRotating).map((account) => account.address),
     [accounts],
   )
   const results = useQueries({
@@ -98,7 +98,7 @@ export const useUnregisteredRotatingAddresses = (
 
 /** The account's registration on each active Bittensor network */
 export const useActiveNetworkRegistrations = (account: Account | null | undefined) => {
-  const isRotating = isAccountBittensorMlDsaRotating(account)
+  const isRotating = isAccountBittensorQuantumRotating(account)
   const networkIds = useQuantumNetworkIds()
   const results = useQueries({
     queries: networkIds.map((networkId) =>

@@ -4,7 +4,7 @@ import { hexToU8a, u8aToHex } from "@polkadot/util"
 import { SignerPayloadJSON } from "@substrate/txwrapper-core"
 import { DotNetwork } from "@taostats-wallet/chaindata-provider"
 import { blake2b256, encryptKemAeadV1, encryptKemAeadV2 } from "@taostats-wallet/crypto"
-import { isAccountBittensorMlDsa } from "@taostats-wallet/keyring"
+import { isAccountBittensorQuantum } from "@taostats-wallet/keyring"
 import { Binary, FixedSizeBinary, mergeUint8, parseMetadataRpc } from "@taostats-wallet/scale"
 import { log, TAOSTATS_API_URL } from "extension-shared"
 
@@ -76,7 +76,7 @@ export class SubHandler extends ExtensionHandler {
   ): Promise<SignedExtrinsic> => {
     const account = await keyringStore.getAccount(payload.address)
 
-    if (isAccountBittensorMlDsa(account))
+    if (isAccountBittensorQuantum(account))
       return (
         await signWithMlDsaAccount(chain.id, registry, metadataRpc, payload, mlDsaOptions)
       ).unwrap()
@@ -131,7 +131,7 @@ export class SubHandler extends ExtensionHandler {
         `Can't sign: only an account whose key is in this wallet (keypair) can sign here, and ${payload.address} is a ${account.type} account`,
       )
     // `submitAndWatch` rebuilds the extrinsic from the signature, which these accounts can't do
-    if (isAccountBittensorMlDsa(account))
+    if (isAccountBittensorQuantum(account))
       throw new Error("Can't sign: quantum-resistant accounts can't sign here yet")
 
     const chain = await chaindataProvider.getNetworkByGenesisHash(payload.genesisHash)

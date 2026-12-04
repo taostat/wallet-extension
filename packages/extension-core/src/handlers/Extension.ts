@@ -1,4 +1,4 @@
-import { isAccountBittensorMlDsa, isAccountOwned } from "@taostats-wallet/keyring"
+import { isAccountBittensorQuantum, isAccountOwned } from "@taostats-wallet/keyring"
 import { IS_FIREFOX, isInternalHostname } from "extension-shared"
 
 import { db } from "../db"
@@ -86,7 +86,7 @@ export default class Extension extends ExtensionHandler {
           const newAddresses = accounts
             .filter((acc) => isInternalHostname(autoAddSite.url) || isAccountOwned(acc))
             // most dapps can't use these accounts: the user connects them where they want
-            .filter((acc) => !isAccountBittensorMlDsa(acc))
+            .filter((acc) => !isAccountBittensorQuantum(acc))
             .filter(({ address }) => !existingAddresses.includes(address))
             .map(({ address }) => address)
 

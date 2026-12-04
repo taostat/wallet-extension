@@ -1,10 +1,11 @@
+import { isRotatingQuantumCurve } from "@taostats-wallet/crypto"
 import { PolkadotVaultIcon, SignetIcon, UsbIcon } from "@taostats-wallet/icons"
 import { classNames } from "@taostats-wallet/util"
 import { Atom01 } from "@untitledui/icons/Atom01"
 import { Eye } from "@untitledui/icons/Eye"
 import { Link01 } from "@untitledui/icons/Link01"
 import { Users01 } from "@untitledui/icons/Users01"
-import { Account, getAccountSignetUrl, isAccountBittensorMlDsa } from "extension-core"
+import { Account, getAccountSignetUrl, isAccountBittensorQuantum } from "extension-core"
 import { FC, useMemo } from "react"
 import { useTranslation } from "react-i18next"
 import { Tooltip, TooltipContent, TooltipTrigger } from "taostats-ui"
@@ -22,10 +23,10 @@ export const AccountTypeIcon: FC<AccountTypeIconProps> = ({ account, showLinked,
     if (!account) return [undefined, undefined]
     const { type } = account
 
-    if (isAccountBittensorMlDsa(account))
+    if (isAccountBittensorQuantum(account))
       return [
         Atom01,
-        account.curve === "bittensor-mldsa65-rotating"
+        isRotatingQuantumCurve(account.curve)
           ? t("Quantum-resistant account, rotating keys (Bittensor only)")
           : t("Quantum-resistant account (Bittensor only)"),
       ]

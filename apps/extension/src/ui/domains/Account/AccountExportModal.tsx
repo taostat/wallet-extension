@@ -2,7 +2,7 @@ import { yupResolver } from "@hookform/resolvers/yup"
 import { bind } from "@react-rxjs/core"
 import {
   Account,
-  isAccountBittensorMlDsa,
+  isAccountBittensorQuantum,
   isAccountOfType,
   isAccountPlatformPolkadot,
 } from "extension-core"
@@ -47,7 +47,7 @@ export const useAccountExportModal = () => {
   const canExportAccountFunc = (account?: Account | null) =>
     isAccountOfType(account, "keypair") &&
     // quantum-resistant accounts are backed up with their recovery phrase only
-    !isAccountBittensorMlDsa(account) &&
+    !isAccountBittensorQuantum(account) &&
     isAccountPlatformPolkadot(account)
 
   const canExportAccount = useMemo(() => canExportAccountFunc(account), [account])

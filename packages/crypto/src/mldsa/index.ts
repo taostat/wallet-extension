@@ -1,5 +1,5 @@
-// Bittensor quantum-resistant (ML-DSA-65) accounts, with a fixed key or a key that rotates after
-// every transaction.
+// Bittensor quantum-resistant accounts (ML-DSA-65, Falcon-512 or Falcon-1024), with a fixed key or a
+// key that rotates after every transaction.
 //
 // Keys, account ids and transaction proofs come from subtensor's own Rust core
 // (@taostats-wallet/bittensor-core-wasm), so they match the chain and btcli exactly. Only the
@@ -15,10 +15,21 @@ import {
 } from "@taostats-wallet/bittensor-core-wasm"
 
 import type { Keypair } from "../types"
-import type { MlDsaProfile } from "./curves"
+import type { QuantumCurve, QuantumProfile } from "./curves"
 import { addressFromPublicKey } from "../address"
 import { isValidMnemonic } from "../mnemonic"
-import { MLDSA_FIXED_PROFILE, MLDSA_ROTATING_PROFILE } from "./curves"
+import {
+  FALCON512_FIXED_PROFILE,
+  FALCON512_ROTATING_PROFILE,
+  FALCON1024_FIXED_PROFILE,
+  FALCON1024_ROTATING_PROFILE,
+  getQuantumCurveProfile,
+  getQuantumProfileCurve,
+  getQuantumProfileScheme,
+  isRotatingQuantumProfile,
+  MLDSA_FIXED_PROFILE,
+  MLDSA_ROTATING_PROFILE,
+} from "./curves"
 import {
   decodeHashedReceivingAddress,
   decodeMlDsaReceivingAddress,
@@ -39,9 +50,13 @@ export const MLDSA_SIGNER_ADDRESS_LENGTH = MLDSA_HEADER_LENGTH + MLDSA_SIGNATURE
 const MNEMONIC_WORD_COUNT = 24
 const MLDSA_MASTER_LENGTH = 32
 
-const ACCOUNT_TYPES: Record<MlDsaProfile, AccountType> = {
+const ACCOUNT_TYPES: Record<QuantumProfile, AccountType> = {
   [MLDSA_FIXED_PROFILE]: AccountType.MlDsa65,
   [MLDSA_ROTATING_PROFILE]: AccountType.MlDsa65Rotating,
+  [FALCON512_FIXED_PROFILE]: AccountType.Falcon512,
+  [FALCON512_ROTATING_PROFILE]: AccountType.Falcon512Rotating,
+  [FALCON1024_FIXED_PROFILE]: AccountType.Falcon1024,
+  [FALCON1024_ROTATING_PROFILE]: AccountType.Falcon1024Rotating,
 }
 
 export const isMlDsaMnemonic = (mnemonic: string) =>
@@ -50,7 +65,7 @@ export const isMlDsaMnemonic = (mnemonic: string) =>
 /** Runs `use` with the account's key, then wipes the key */
 const withMlDsaKey = <T>(
   master: Uint8Array,
-  profile: MlDsaProfile,
+  profile: QuantumProfile,
   use: (key: AccountKey) => T,
 ): T => {
   if (master.length !== MLDSA_MASTER_LENGTH)
@@ -65,37 +80,44 @@ const withMlDsaKey = <T>(
   }
 }
 
-/** The account id a descriptor commits to */
-export const getMlDsaAccountId = (descriptor: Uint8Array) =>
-  blake2b(new Uint8Array([...new TextEncoder().encode("bittensor/ms/v2/account"), ...descriptor]), {
-    dkLen: 32,
-  })
+const ACCOUNT_DOMAINS = {
+  mldsa65: new TextEncoder().encode("bittensor/ms/v2/account"),
+  falcon512: new TextEncoder().encode("bittensor/falcon/v1/account"),
+  falcon1024: new TextEncoder().encode("bittensor/falcon/v1/account"),
+}
 
-export const getFixedMlDsaAccountId = (master: Uint8Array) =>
-  withMlDsaKey(master, MLDSA_FIXED_PROFILE, (key) => key.accountId)
+/** The account id a descriptor (version ‖ profile ‖ commitment) commits to */
+export const getMlDsaAccountId = (descriptor: Uint8Array) => {
+  const domain = ACCOUNT_DOMAINS[getQuantumProfileScheme(descriptor[1] as QuantumProfile)]
+  return blake2b(new Uint8Array([...domain, ...descriptor]), { dkLen: 32 })
+}
 
-export const getRotatingMlDsaAccountId = (master: Uint8Array) =>
-  withMlDsaKey(master, MLDSA_ROTATING_PROFILE, (key) => key.accountId)
+/** The id of the account a master seed gives with this profile */
+export const getQuantumAccountId = (master: Uint8Array, profile: QuantumProfile) =>
+  withMlDsaKey(master, profile, (key) => key.accountId)
 
 /** A rotating account's descriptor commits to its first key, so its address never changes */
-export const getRotatingMlDsaDescriptor = (master: Uint8Array) =>
-  withMlDsaKey(master, MLDSA_ROTATING_PROFILE, (key) => key.descriptor)
+export const getRotatingQuantumDescriptor = (master: Uint8Array, profile: QuantumProfile) => {
+  if (!isRotatingQuantumProfile(profile)) throw new Error("Not a rotating account profile")
+  return withMlDsaKey(master, profile, (key) => key.descriptor)
+}
 
 export const MLDSA_MISSING_GENERATION_ERROR = "Missing the key generation of a rotating account"
 
 /**
  * Signs an extrinsic payload (call ‖ extensions ‖ implicit data, never hashed) and returns the
- * 5,367-byte proof that goes in the signer field as `MultiAddress::Raw`. It starts with the
- * account id. A rotating account signs with the key `generation`, the one the chain stores.
+ * proof that goes in the signer field as `MultiAddress::Raw`: 5,367 bytes for ML-DSA-65, 1,669 for
+ * Falcon-512 and 3,179 for Falcon-1024. It starts with the account id. A rotating account signs
+ * with the key `generation`, the one the chain stores.
  */
 export const signMlDsaTransaction = (
   master: Uint8Array,
-  profile: MlDsaProfile,
+  profile: QuantumProfile,
   generation: bigint | undefined,
   payload: Uint8Array,
 ) =>
   withMlDsaKey(master, profile, (key) => {
-    if (profile === MLDSA_FIXED_PROFILE) return key.signTransaction(payload)
+    if (!isRotatingQuantumProfile(profile)) return key.signTransaction(payload)
     if (generation === undefined) throw new Error(MLDSA_MISSING_GENERATION_ERROR)
 
     const active = key.atGeneration(generation)
@@ -125,27 +147,22 @@ export const decodeReceivingAddress = (address: string): ReceivingAddress => {
 }
 
 /**
- * The keyring stores the 32-byte ML-DSA master (the first half of the BIP39 seed) as the account's
- * secret key, and the account id as its public key.
+ * The keyring stores the 32-byte master (the first half of the BIP39 seed) as the account's secret
+ * key, and the account id as its public key.
  */
-const deriveMlDsaKeypair = (
+export const deriveQuantumKeypair = (
   seed: Uint8Array,
   derivationPath: string,
-  profile: MlDsaProfile,
+  curve: QuantumCurve,
 ): Keypair => {
   if (derivationPath) throw new Error("Quantum-resistant accounts have no derivation path")
+  const profile = getQuantumCurveProfile(curve)!
   const master = Uint8Array.from(seed.subarray(0, MLDSA_MASTER_LENGTH))
-  const publicKey = withMlDsaKey(master, profile, (key) => key.accountId)
+  const publicKey = getQuantumAccountId(master, profile)
   return {
-    type: profile === MLDSA_FIXED_PROFILE ? "bittensor-mldsa65" : "bittensor-mldsa65-rotating",
+    type: getQuantumProfileCurve(profile),
     secretKey: master,
     publicKey,
     address: addressFromPublicKey(publicKey, "ss58"),
   }
 }
-
-export const deriveFixedMlDsaKeypair = (seed: Uint8Array, derivationPath: string) =>
-  deriveMlDsaKeypair(seed, derivationPath, MLDSA_FIXED_PROFILE)
-
-export const deriveRotatingMlDsaKeypair = (seed: Uint8Array, derivationPath: string) =>
-  deriveMlDsaKeypair(seed, derivationPath, MLDSA_ROTATING_PROFILE)

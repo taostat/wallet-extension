@@ -1,4 +1,4 @@
-import { Account, isAccountBittensorMlDsa } from "@taostats-wallet/keyring"
+import { Account, isAccountBittensorQuantum } from "@taostats-wallet/keyring"
 
 import type { Port } from "../../types/base"
 import type { SubstrateSigningRequest } from "./types"
@@ -33,7 +33,7 @@ export const signSubstrate = async (
   account: Account,
   port: Port,
 ) => {
-  if (isAccountBittensorMlDsa(account)) await assertMlDsaRequestSupported(request)
+  if (isAccountBittensorQuantum(account)) await assertMlDsaRequestSupported(request)
 
   return requestStore.createRequest(
     {

@@ -1,5 +1,10 @@
 import { yupResolver } from "@hookform/resolvers/yup"
-import { AccountPlatform, isAddressEqual, KeypairCurve } from "@taostats-wallet/crypto"
+import {
+  AccountPlatform,
+  isAddressEqual,
+  isQuantumCurve,
+  KeypairCurve,
+} from "@taostats-wallet/crypto"
 import { classNames, isTruthy } from "@taostats-wallet/util"
 import {
   getDefaultCurveForAccountPlatform,
@@ -29,6 +34,7 @@ import { Spacer } from "@taostats/components/Spacer"
 import { api } from "@ui/api"
 import { AccountIcon } from "@ui/domains/Account/AccountIcon"
 import {
+  DEFAULT_QUANTUM_RESISTANT_CURVE,
   QuantumResistantCurve,
   QuantumResistantKeyTypeSelector,
 } from "@ui/domains/Account/QuantumResistantKeyTypeSelector"
@@ -48,14 +54,15 @@ const cleanupMnemonic = (input = "") =>
 
 const countWords = (mnemonic = "") => cleanupMnemonic(mnemonic).split(" ").filter(isTruthy).length
 
-// Bittensor quantum-resistant account (ML-DSA-65): one per 24-word phrase, no derivation path
+// Bittensor quantum-resistant account (ML-DSA or Falcon): one per 24-word phrase and type, no
+// derivation path
 const getCurve = (
   platform: AccountPlatform,
   quantumResistant: boolean | undefined,
   quantumResistantCurve: QuantumResistantCurve | undefined,
 ): KeypairCurve =>
   quantumResistant
-    ? (quantumResistantCurve ?? "bittensor-mldsa65")
+    ? (quantumResistantCurve ?? DEFAULT_QUANTUM_RESISTANT_CURVE)
     : getDefaultCurveForAccountPlatform(platform)
 
 type FormData = {
@@ -86,7 +93,7 @@ export const AccountAddMnemonicForm = () => {
           quantumResistant: yup.boolean().defined(),
           quantumResistantCurve: yup
             .mixed<QuantumResistantCurve>()
-            .oneOf(["bittensor-mldsa65", "bittensor-mldsa65-rotating"])
+            .test((curve) => !!curve && isQuantumCurve(curve))
             .defined(),
           mode: yup
             .mixed<AccountAddDerivationMode>((v): v is AccountAddDerivationMode =>
@@ -156,7 +163,7 @@ export const AccountAddMnemonicForm = () => {
   } = useForm<FormData>({
     defaultValues: {
       quantumResistant: false,
-      quantumResistantCurve: "bittensor-mldsa65",
+      quantumResistantCurve: DEFAULT_QUANTUM_RESISTANT_CURVE,
       ...data,
     } as FormData,
     mode: "onChange",

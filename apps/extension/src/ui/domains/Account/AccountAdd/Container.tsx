@@ -47,7 +47,7 @@ function NewAccountMethodButtons() {
         iconLeft={Atom01}
         iconRight={ChevronRight}
         title={t("New Quantum-Resistant Account")}
-        subtitle={t("Signs with ML-DSA. Higher fees, no dapps yet")}
+        subtitle={t("Signs with ML-DSA or Falcon. Higher fees, no dapps yet")}
         to="/accounts/add/derived?platform=polkadot&curve=bittensor-mldsa65"
       />
       <CtaButton

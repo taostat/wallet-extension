@@ -6,8 +6,11 @@ import { u8aToHex } from "@polkadot/util"
 import {
   addressFromPublicKey,
   encodeMlDsaReceivingAddress,
-  getRotatingMlDsaDescriptor,
+  FALCON512_ROTATING_PROFILE,
+  FALCON1024_ROTATING_PROFILE,
+  getRotatingQuantumDescriptor,
   hex,
+  MLDSA_ROTATING_PROFILE,
 } from "@taostats-wallet/crypto"
 import { parseMetadataRpc } from "@taostats-wallet/scale"
 import { describe, expect, it } from "vitest"
@@ -79,7 +82,7 @@ describe("transfer to a receiving address", () => {
   )
   const batchAll = builder.buildCall("Utility", "batch_all")
   const recipient = encodeMlDsaReceivingAddress(
-    getRotatingMlDsaDescriptor(new Uint8Array(32).fill(7)),
+    getRotatingQuantumDescriptor(new Uint8Array(32).fill(7), MLDSA_ROTATING_PROFILE),
   )
   const mldsa = parseReceivingAddress(recipient)
   if (!mldsa) throw new Error("must parse")
@@ -113,6 +116,26 @@ describe("transfer to a receiving address", () => {
       descriptor: { type: "MlDsa65", value: { version: 2, algorithm: 4 } },
     })
     expect(calls[2].value.value).toMatchObject({ value: 10n ** 9n })
+  })
+
+  it.each([
+    ["Falcon-512", FALCON512_ROTATING_PROFILE],
+    ["Falcon-1024", FALCON1024_ROTATING_PROFILE],
+  ])("registers a rotating %s account with the Falcon descriptor", (_, profile) => {
+    const falcon = parseReceivingAddress(
+      encodeMlDsaReceivingAddress(
+        getRotatingQuantumDescriptor(new Uint8Array(32).fill(7), profile),
+      ),
+    )
+    if (!falcon) throw new Error("must parse")
+
+    const { calls } = encodeAndDecode(
+      getReceivingTransferBatch(falcon, { status: "unregistered", deposit: 1n }, transfer),
+    )
+
+    expect(calls[1].value.value).toMatchObject({
+      descriptor: { type: "Falcon", value: { version: 2, algorithm: profile } },
+    })
   })
 
   it("checks a registered account is the one behind the address", () => {

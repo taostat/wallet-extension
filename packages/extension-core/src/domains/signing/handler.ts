@@ -3,7 +3,7 @@ import { sign as signExtrinsic } from "@polkadot/types/extrinsic/util"
 import { assert, u8aToHex } from "@polkadot/util"
 import { HexString } from "@polkadot/util/types"
 import { encodeAnyAddress } from "@taostats-wallet/crypto"
-import { isAccountBittensorMlDsa } from "@taostats-wallet/keyring"
+import { isAccountBittensorQuantum } from "@taostats-wallet/keyring"
 import { addTrailingSlash } from "@taostats-wallet/util"
 import { TEST } from "extension-shared"
 
@@ -42,7 +42,7 @@ export default class SigningHandler extends ExtensionHandler {
 
     const { reject, request, resolve, url } = queued
 
-    if (isAccountBittensorMlDsa(queued.account))
+    if (isAccountBittensorQuantum(queued.account))
       return this.signingApproveMlDsa({ id, payload: modifiedPayload })
 
     const address = encodeAnyAddress(queued.account.address)

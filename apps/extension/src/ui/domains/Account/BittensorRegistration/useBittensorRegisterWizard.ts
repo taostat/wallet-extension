@@ -2,7 +2,11 @@
 import { useQuery } from "@tanstack/react-query"
 import { subNativeTokenId } from "@taostats-wallet/chaindata-provider"
 import { isAddressEqual } from "@taostats-wallet/crypto"
-import { Account, isAccountBittensorMlDsaRotating, isAccountPlatformPolkadot } from "extension-core"
+import {
+  Account,
+  isAccountBittensorQuantumRotating,
+  isAccountPlatformPolkadot,
+} from "extension-core"
 import { useCallback, useMemo, useState } from "react"
 import { Hex } from "viem"
 
@@ -20,7 +24,7 @@ type Step = "form" | "follow-up"
 const useBittensorRegisterWizardProvider = () => {
   const { args } = useBittensorRegisterModal()
   const account = useAccountByAddress(args?.address)
-  const descriptor = isAccountBittensorMlDsaRotating(account) ? account.mlDsaDescriptor : null
+  const descriptor = isAccountBittensorQuantumRotating(account) ? account.mlDsaDescriptor : null
 
   const networkIds = useQuantumNetworkIds()
   const [step, setStep] = useState<Step>("form")
@@ -34,7 +38,7 @@ const useBittensorRegisterWizardProvider = () => {
   const isPayer = useCallback(
     (candidate: Account) =>
       isAccountPlatformPolkadot(candidate) &&
-      !isAccountBittensorMlDsaRotating(candidate) &&
+      !isAccountBittensorQuantumRotating(candidate) &&
       !!account &&
       !isAddressEqual(candidate.address, account.address),
     [account],

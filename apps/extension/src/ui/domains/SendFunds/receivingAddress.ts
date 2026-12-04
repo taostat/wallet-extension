@@ -1,5 +1,10 @@
 import type { ReceivingAddress } from "@taostats-wallet/crypto"
-import { addressFromPublicKey, decodeReceivingAddress, hex } from "@taostats-wallet/crypto"
+import {
+  addressFromPublicKey,
+  decodeReceivingAddress,
+  hex,
+  MLDSA_ROTATING_PROFILE,
+} from "@taostats-wallet/crypto"
 import { FixedSizeBinary } from "@taostats-wallet/scale"
 
 // Adapted from Talisman Wallet (GPL-3.0)
@@ -32,6 +37,20 @@ export const parseReceivingAddress = (
 
 const HASHED_SCHEMES: Record<number, string> = { 1: "Sr25519", 3: "Ed25519" }
 
+/**
+ * A rotating quantum-resistant account's descriptor (version ‖ profile ‖ commitment), as
+ * `HashedAccounts.register` takes it: ML-DSA-65 (profile 4) and Falcon (6 and 8) accounts have a
+ * variant each, of the same shape.
+ */
+export const getQuantumRegistrationDescriptor = (descriptor: Uint8Array) => ({
+  type: descriptor[1] === MLDSA_ROTATING_PROFILE ? ("MlDsa65" as const) : ("Falcon" as const),
+  value: {
+    version: descriptor[0],
+    algorithm: descriptor[1],
+    initial_commitment: FixedSizeBinary.fromBytes(descriptor.slice(2)),
+  },
+})
+
 /** The account's descriptor, as `HashedAccounts.register` and `check_registered` take it */
 export const getRegistrationDescriptor = ({ kind, descriptor }: ReceivingRecipient) => {
   const initial_commitment = FixedSizeBinary.fromBytes(descriptor.slice(2))
@@ -44,10 +63,7 @@ export const getRegistrationDescriptor = ({ kind, descriptor }: ReceivingRecipie
           initial_commitment,
         },
       }
-    : {
-        type: "MlDsa65" as const,
-        value: { version: descriptor[0], algorithm: descriptor[1], initial_commitment },
-      }
+    : getQuantumRegistrationDescriptor(descriptor)
 }
 
 type Bytes = string | { asHex: () => string }

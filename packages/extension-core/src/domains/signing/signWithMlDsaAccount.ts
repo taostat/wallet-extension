@@ -2,8 +2,8 @@
 import { TypeRegistry } from "@polkadot/types"
 import { SignerPayloadJSON } from "@polkadot/types/types"
 import { DotNetworkId } from "@taostats-wallet/chaindata-provider"
-import { MLDSA_ROTATING_PROFILE, whenBittensorCoreLoaded } from "@taostats-wallet/crypto"
-import { getAccountMlDsaProfile } from "@taostats-wallet/keyring"
+import { isRotatingQuantumProfile, whenBittensorCoreLoaded } from "@taostats-wallet/crypto"
+import { getAccountQuantumProfile } from "@taostats-wallet/keyring"
 import { parseMetadataRpc } from "@taostats-wallet/scale"
 
 import { chainConnector } from "../../rpcs/chain-connector"
@@ -38,7 +38,7 @@ export const signWithMlDsaAccount = async (
   payload: SignerPayloadJSON,
   options: SignWithMlDsaAccountOptions = {},
 ) => {
-  const profile = getAccountMlDsaProfile(await keyringStore.getAccount(payload.address))
+  const profile = getAccountQuantumProfile(await keyringStore.getAccount(payload.address))
   if (profile === null) throw new Error("Not a quantum-resistant account")
 
   const enabled = await chainConnector.send<string | null>(
@@ -49,10 +49,9 @@ export const signWithMlDsaAccount = async (
   )
   if (enabled !== SCALE_TRUE) throw new Error(MLDSA_DISABLED_ERROR)
 
-  const generation =
-    profile === MLDSA_ROTATING_PROFILE
-      ? await getRotatingMlDsaGeneration(chainId, metadataRpc, payload, options.isShieldedInner)
-      : undefined
+  const generation = isRotatingQuantumProfile(profile)
+    ? await getRotatingMlDsaGeneration(chainId, metadataRpc, payload, options.isShieldedInner)
+    : undefined
 
   // keys come from the WASM module, which the background script loads at startup
   await whenBittensorCoreLoaded()

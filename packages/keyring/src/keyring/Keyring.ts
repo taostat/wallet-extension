@@ -7,10 +7,12 @@ import {
   entropyToMnemonic,
   entropyToSeed,
   getPublicKeyFromSecret,
-  getRotatingMlDsaDescriptor,
+  getQuantumCurveProfile,
+  getRotatingQuantumDescriptor,
   hex,
   isAddressEqual,
-  isMlDsaCurve,
+  isQuantumCurve,
+  isRotatingQuantumCurve,
   isValidMnemonic,
   KeypairCurve,
   mnemonicToEntropy,
@@ -327,7 +329,7 @@ export class Keyring {
   ): Promise<Account> {
     await this.checkPassword(password)
     // quantum-resistant keys come from the WASM module, which the background script loads at startup
-    if (isMlDsaCurve(curve)) await whenBittensorCoreLoaded()
+    if (isQuantumCurve(curve)) await whenBittensorCoreLoaded()
 
     const publicKey = getPublicKeyFromSecret(secretKey, curve)
     const encoding = addressEncodingFromCurve(curve)
@@ -382,10 +384,12 @@ export class Keyring {
 }
 
 /** A rotating account keeps its descriptor, which it registers with and its receiving address encodes */
-const getMlDsaDescriptorField = (curve: KeypairCurve, secretKey: Uint8Array) =>
-  curve === "bittensor-mldsa65-rotating"
-    ? { mlDsaDescriptor: `0x${hex.encode(getRotatingMlDsaDescriptor(secretKey))}` as const }
-    : {}
+const getMlDsaDescriptorField = (curve: KeypairCurve, secretKey: Uint8Array) => {
+  const profile = getQuantumCurveProfile(curve)
+  if (!profile || !isRotatingQuantumCurve(curve)) return {}
+  const descriptor = getRotatingQuantumDescriptor(secretKey, profile)
+  return { mlDsaDescriptor: `0x${hex.encode(descriptor)}` as const }
+}
 
 const oneWayHash = (bytes: Uint8Array | string) => {
   if (typeof bytes === "string") bytes = utf8.decode(bytes)
