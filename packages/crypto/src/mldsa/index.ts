@@ -102,6 +102,19 @@ export const getRotatingQuantumDescriptor = (master: Uint8Array, profile: Quantu
   return withMlDsaKey(master, profile, (key) => key.descriptor)
 }
 
+/**
+ * The commitment to a rotating account's key of `generation`. The chain stores the commitment to
+ * the key of the current generation, the only key it accepts next.
+ */
+export const getRotatingQuantumCommitment = (
+  master: Uint8Array,
+  profile: QuantumProfile,
+  generation: bigint,
+) => {
+  if (!isRotatingQuantumProfile(profile)) throw new Error("Not a rotating account profile")
+  return withMlDsaKey(master, profile, (key) => key.commitment(generation))
+}
+
 export const MLDSA_MISSING_GENERATION_ERROR = "Missing the key generation of a rotating account"
 
 /**
