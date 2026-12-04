@@ -64,6 +64,13 @@ const config = (env) => {
               ),
             },
           },
+          {
+            // Bittensor account keys (WASM), loaded by URL from the background script
+            from: require.resolve(
+              "@taostats-wallet/bittensor-core-wasm/src/generated/bittensor_core_bg.wasm",
+            ),
+            to: path.join(distDir, "bittensor_core.wasm"),
+          },
         ],
       }),
       new BadgeIconsPlugin({ build: env.build, outputPath: distDir }),

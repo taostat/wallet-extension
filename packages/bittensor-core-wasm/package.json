@@ -1,0 +1,37 @@
+{
+  "name": "@taostats-wallet/bittensor-core-wasm",
+  "version": "0.1.0",
+  "author": "Taostats",
+  "license": "GPL-3.0-or-later",
+  "private": true,
+  "main": "dist/taostats-wallet-bittensor-core-wasm.cjs.js",
+  "module": "dist/taostats-wallet-bittensor-core-wasm.esm.js",
+  "files": [
+    "/dist"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build:wasm": "./scripts/build.sh",
+    "test": "vitest run",
+    "lint": "eslint src --max-warnings 0",
+    "clean": "rm -rf dist .turbo node_modules"
+  },
+  "devDependencies": {
+    "@taostats-wallet/crypto": "workspace:*",
+    "@taostats-wallet/eslint-config": "workspace:*",
+    "@taostats-wallet/tsconfig": "workspace:*",
+    "eslint": "^8.57.1",
+    "typescript": "^5.6.3"
+  },
+  "eslintConfig": {
+    "root": true,
+    "extends": [
+      "@taostats-wallet/eslint-config/base"
+    ],
+    "ignorePatterns": [
+      "src/generated"
+    ]
+  }
+}

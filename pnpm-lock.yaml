@@ -1008,6 +1008,24 @@ importers:
         specifier: ^5.6.3
         version: 5.8.3
 
+  packages/bittensor-core-wasm:
+    devDependencies:
+      '@taostats-wallet/crypto':
+        specifier: workspace:*
+        version: link:../crypto
+      '@taostats-wallet/eslint-config':
+        specifier: workspace:*
+        version: link:../../config/eslint-config
+      '@taostats-wallet/tsconfig':
+        specifier: workspace:*
+        version: link:../../config/tsconfig
+      eslint:
+        specifier: 8.57.1
+        version: 8.57.1(supports-color@10.0.0)
+      typescript:
+        specifier: ^5.6.3
+        version: 5.8.3
+
   packages/chain-connectors:
     dependencies:
       '@solana/web3.js':
@@ -1282,6 +1300,9 @@ importers:
       '@taostats-wallet/balances':
         specifier: workspace:*
         version: link:../balances
+      '@taostats-wallet/bittensor-core-wasm':
+        specifier: workspace:*
+        version: link:../bittensor-core-wasm
       '@taostats-wallet/chain-connectors':
         specifier: workspace:*
         version: link:../chain-connectors
