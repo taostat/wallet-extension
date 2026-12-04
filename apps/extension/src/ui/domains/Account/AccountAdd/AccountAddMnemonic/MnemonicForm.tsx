@@ -56,21 +56,25 @@ const cleanupMnemonic = (input = "") =>
 const countWords = (mnemonic = "") => cleanupMnemonic(mnemonic).split(" ").filter(isTruthy).length
 
 // Bittensor quantum-resistant account (ML-DSA or Falcon): one per 24-word phrase and type, no
-// derivation path
+// derivation path. Otherwise sr25519, or ed25519 for accounts other wallets made with it.
 const getCurve = (
   platform: AccountPlatform,
   quantumResistant: boolean | undefined,
   quantumResistantCurve: QuantumResistantCurve | undefined,
+  ed25519?: boolean,
 ): KeypairCurve =>
   quantumResistant
     ? (quantumResistantCurve ?? DEFAULT_QUANTUM_RESISTANT_CURVE)
-    : getDefaultCurveForAccountPlatform(platform)
+    : ed25519 && platform === "polkadot"
+      ? "ed25519"
+      : getDefaultCurveForAccountPlatform(platform)
 
 type FormData = {
   name: string
   platform: AccountPlatform
   quantumResistant: boolean
   quantumResistantCurve: QuantumResistantCurve
+  ed25519: boolean
   mnemonic: string
   mode: AccountAddDerivationMode
   derivationPath: string
@@ -97,6 +101,7 @@ export const AccountAddMnemonicForm = () => {
             .mixed<QuantumResistantCurve>()
             .test((curve) => !!curve && isQuantumCurve(curve))
             .defined(),
+          ed25519: yup.boolean().defined(),
           mode: yup
             .mixed<AccountAddDerivationMode>((v): v is AccountAddDerivationMode =>
               ["first", "custom", "multi"].includes(v),
@@ -119,6 +124,7 @@ export const AccountAddMnemonicForm = () => {
             platform,
             quantumResistant,
             quantumResistantCurve,
+            ed25519,
             derivationPath,
             mode,
           } = val as FormData
@@ -131,7 +137,7 @@ export const AccountAddMnemonicForm = () => {
               message: t("Quantum-resistant accounts need a 24-word recovery phrase"),
             })
 
-          const curve = getCurve(platform, quantumResistant, quantumResistantCurve)
+          const curve = getCurve(platform, quantumResistant, quantumResistantCurve, ed25519)
           if (!curve) return false
 
           let address: string
@@ -166,17 +172,25 @@ export const AccountAddMnemonicForm = () => {
     defaultValues: {
       quantumResistant: false,
       quantumResistantCurve: DEFAULT_QUANTUM_RESISTANT_CURVE,
+      ed25519: data.curve === "ed25519",
       ...data,
     } as FormData,
     mode: "onChange",
     resolver: yupResolver(schema),
   })
 
-  const { platform, quantumResistant, quantumResistantCurve, mnemonic, mode, derivationPath } =
-    watch()
+  const {
+    platform,
+    quantumResistant,
+    quantumResistantCurve,
+    ed25519,
+    mnemonic,
+    mode,
+    derivationPath,
+  } = watch()
   const curve = useMemo(
-    () => (platform ? getCurve(platform, quantumResistant, quantumResistantCurve) : null),
-    [platform, quantumResistant, quantumResistantCurve],
+    () => (platform ? getCurve(platform, quantumResistant, quantumResistantCurve, ed25519) : null),
+    [platform, quantumResistant, quantumResistantCurve, ed25519],
   )
 
   const words = useMemo(() => countWords(mnemonic), [mnemonic])
@@ -209,12 +223,13 @@ export const AccountAddMnemonicForm = () => {
       platform,
       quantumResistant,
       quantumResistantCurve,
+      ed25519,
       name,
       mnemonic,
       mode,
       derivationPath,
     }: FormData) => {
-      const curve = getCurve(platform, quantumResistant, quantumResistantCurve)
+      const curve = getCurve(platform, quantumResistant, quantumResistantCurve, ed25519)
       if (!curve) return
 
       updateData({ name, mnemonic, mode, derivationPath, curve })
@@ -375,6 +390,24 @@ export const AccountAddMnemonicForm = () => {
                   'Choose the key type you originally used (btcli calls rotating accounts "hashed"). The same recovery phrase gives a different address for each key type, and for a standard account.',
                 )}
               </p>
+            </>
+          )}
+          {!quantumResistant && platform === "polkadot" && (
+            <>
+              <Checkbox
+                checked={!!ed25519}
+                onChange={(e) => setValue("ed25519", e.target.checked, { shouldValidate: true })}
+                className="text-fg-secondary hover:text-fg-secondary mt-3 text-sm"
+              >
+                {t("ed25519 account")}
+              </Checkbox>
+              {ed25519 && (
+                <p className="text-fg-secondary mt-1 text-xs">
+                  {t(
+                    "For accounts another wallet, such as tao.app, created with ed25519 keys. The same recovery phrase gives a different address for each key type.",
+                  )}
+                </p>
+              )}
             </>
           )}
           <Spacer small />

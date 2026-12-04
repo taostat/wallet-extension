@@ -3,6 +3,7 @@ import { Atom01 } from "@untitledui/icons/Atom01"
 import { ChevronRight } from "@untitledui/icons/ChevronRight"
 import { Eye } from "@untitledui/icons/Eye"
 import { FilePlus01 } from "@untitledui/icons/FilePlus01"
+import { Key01 } from "@untitledui/icons/Key01"
 import { Link01 } from "@untitledui/icons/Link01"
 import { Upload01 } from "@untitledui/icons/Upload01"
 import { useTranslation } from "react-i18next"
@@ -57,6 +58,13 @@ function NewAccountMethodButtons() {
         title={t("Import via Recovery Phrase")}
         subtitle={t("Import with 12 or 24 word recovery phrase")}
         to="/accounts/add/mnemonic"
+      />
+      <CtaButton
+        iconLeft={Key01}
+        iconRight={ChevronRight}
+        title={t("Import via Private Key")}
+        subtitle={t("A hex seed or secret key, sr25519 or ed25519")}
+        to="/accounts/add/pk"
       />
       <CtaButton
         iconLeft={FilePlus01}

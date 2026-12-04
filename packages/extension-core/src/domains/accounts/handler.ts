@@ -40,6 +40,7 @@ import type {
   RequestAddAccountExternal,
   RequestAddAccountKeypair,
   RequestAddAccountQuantumRecovery,
+  RequestAddAccountSubstrateSecret,
   RequestAddressLookup,
   RequestNextDerivationPath,
   RequestTaoAppBackupImport,
@@ -61,6 +62,11 @@ import { sortAccounts } from "./helpers"
 import { formatQuantumRecoveryExport } from "./quantumRecovery"
 import { getQuantumRecoveryMaster } from "./quantumRecoveryKey"
 import { AccountsCatalogData, emptyCatalog } from "./store.catalog"
+import {
+  getSubstrateSecretAddress,
+  getSubstrateSecretKey,
+  isSubstrateSecretCurve,
+} from "./substrateSecret"
 import { clearTaoAppAccounts, readTaoAppBackup, toTaoAppBackupAccount } from "./taoAppBackup"
 
 // existing values for the method field, prior to keyring migration
@@ -351,6 +357,15 @@ export default class AccountsHandler extends ExtensionHandler {
           master.fill(0)
         }
       }
+      case "substrateSecret": {
+        assert(isSubstrateSecretCurve(lookup.curve), "Not an sr25519 or ed25519 account type")
+        const secretKey = getSubstrateSecretKey(lookup.secret, lookup.curve)
+        try {
+          return getSubstrateSecretAddress(secretKey, lookup.curve)
+        } finally {
+          secretKey.fill(0)
+        }
+      }
     }
   }
 
@@ -395,6 +410,23 @@ export default class AccountsHandler extends ExtensionHandler {
     try {
       const account = await keyringStore.addAccountKeypair({ name, curve, secretKey })
       this.captureAccountCreateEvent(account.address, account.type)
+      return account.address
+    } finally {
+      secretKey.fill(0)
+    }
+  }
+
+  /** Imports an sr25519 or ed25519 account from its raw key: a hex seed or secret key */
+  private async accountsAddSubstrateSecret({
+    name,
+    secret,
+    curve,
+  }: RequestAddAccountSubstrateSecret): Promise<string> {
+    assert(isSubstrateSecretCurve(curve), "Not an sr25519 or ed25519 account type")
+    const secretKey = getSubstrateSecretKey(secret, curve)
+    try {
+      const account = await keyringStore.addAccountKeypair({ name, curve, secretKey })
+      this.captureAccountCreateEvent(account.address, "privateKey")
       return account.address
     } finally {
       secretKey.fill(0)
@@ -557,6 +589,8 @@ export default class AccountsHandler extends ExtensionHandler {
         return this.accountsAddDerive(request as RequestAddAccountDerive)
       case "pri(accounts.add.keypair)":
         return this.accountsAddKeypair(request as RequestAddAccountKeypair)
+      case "pri(accounts.add.substrateSecret)":
+        return this.accountsAddSubstrateSecret(request as RequestAddAccountSubstrateSecret)
       case "pri(accounts.taoAppBackup.read)":
         return this.taoAppBackupRead(request as RequestTaoAppBackupRead)
       case "pri(accounts.taoAppBackup.import)":

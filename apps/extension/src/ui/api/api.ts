@@ -105,6 +105,8 @@ export const api: MessageTypes = {
   accountForget: (address) => messageService.sendMessage("pri(accounts.forget)", { address }),
   accountExport: (address, password, exportPw) =>
     messageService.sendMessage("pri(accounts.export)", { address, password, exportPw }),
+  accountAddSubstrateSecret: (options) =>
+    messageService.sendMessage("pri(accounts.add.substrateSecret)", options),
   taoAppBackupRead: (backup, password) =>
     messageService.sendMessage("pri(accounts.taoAppBackup.read)", { backup, password }),
   taoAppBackupImport: (backup, password, ids) =>

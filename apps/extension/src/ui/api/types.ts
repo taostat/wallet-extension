@@ -32,6 +32,7 @@ import {
   RequestAddAccountExternal,
   RequestAddAccountKeypair,
   RequestAddAccountQuantumRecovery,
+  RequestAddAccountSubstrateSecret,
   RequestAddressLookup,
   RequestBalance,
   RequestMetadataId,
@@ -132,6 +133,7 @@ export default interface MessageTypes {
     exportPw: string,
   ) => Promise<{ exportedJson: KeyringPair$Json }>
   accountExportQuantumRecovery: (address: string, password: string) => Promise<{ exported: string }>
+  accountAddSubstrateSecret: (options: RequestAddAccountSubstrateSecret) => Promise<string>
   taoAppBackupRead: (
     backup: string,
     password: string,

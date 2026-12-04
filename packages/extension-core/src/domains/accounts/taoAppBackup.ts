@@ -6,9 +6,7 @@ import {
   addressFromMnemonic,
   addressFromPublicKey,
   base64,
-  deriveKeypair,
   getPublicKeyFromSecret,
-  hex,
   isAddressEqual,
   isValidMnemonic,
 } from "@taostats-wallet/crypto"
@@ -16,6 +14,7 @@ import {
 import type { QuantumRecovery } from "./quantumRecovery"
 import { parseQuantumRecoveryExport, QUANTUM_RECOVERY_HASHED_ERROR } from "./quantumRecovery"
 import { getQuantumRecoveryMaster } from "./quantumRecoveryKey"
+import { getSubstrateSecretAddress, getSubstrateSecretKey } from "./substrateSecret"
 
 export const TAO_APP_BACKUP_INVALID_ERROR = "This isn't a tao.app backup file"
 export const TAO_APP_BACKUP_PASSWORD_ERROR = "Incorrect backup password"
@@ -172,26 +171,14 @@ const readLegacySecret = async (
   curve: LegacyCurve,
   address: string,
 ): Promise<TaoAppAccountSecret | TaoAppSkipReason> => {
-  if (/^0x[0-9a-fA-F]{64}$/.test(secret)) {
-    const seed = hex.decode(secret.slice(2).toLowerCase())
-    const pair = deriveKeypair(seed, "", curve)
-    // an ed25519 key with no derivation path is the seed itself, the same bytes
-    const secretKey = Uint8Array.from(pair.secretKey)
-    seed.fill(0)
-    pair.secretKey.fill(0)
-    if (!isAddressEqual(pair.address, address)) {
-      secretKey.fill(0)
-      return "mismatch"
+  if (/^0x[0-9a-fA-F]+$/.test(secret)) {
+    let secretKey: Uint8Array
+    try {
+      secretKey = getSubstrateSecretKey(secret, curve)
+    } catch {
+      return "unsupported"
     }
-    return { kind: "key", curve, secretKey }
-  }
-
-  if (/^0x[0-9a-fA-F]{128}$/.test(secret)) {
-    // tao.app only takes these for sr25519
-    if (curve !== "sr25519") return "unsupported"
-    const secretKey = hex.decode(secret.slice(2).toLowerCase())
-    const derived = addressFromPublicKey(getPublicKeyFromSecret(secretKey, curve), "ss58")
-    if (!isAddressEqual(derived, address)) {
+    if (!isAddressEqual(getSubstrateSecretAddress(secretKey, curve), address)) {
       secretKey.fill(0)
       return "mismatch"
     }

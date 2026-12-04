@@ -18,6 +18,7 @@ import { HexString } from "@taostats-wallet/util"
 
 import type { RequestAccountsCatalogAction, Trees } from "./helpers.catalog"
 import type { QuantumRecovery } from "./quantumRecovery"
+import type { SubstrateSecretCurve } from "./substrateSecret"
 import type { TaoAppBackupAccount } from "./taoAppBackup"
 import { Address } from "../../types/base"
 
@@ -210,10 +211,23 @@ export type RequestAddressLookupByQuantumRecovery = {
   recovery: QuantumRecovery
   curve: QuantumCurve
 }
+/** The address a raw sr25519 or ed25519 key (a hex seed or secret key) gives */
+export type RequestAddressLookupBySubstrateSecret = {
+  type: "substrateSecret"
+  secret: string
+  curve: SubstrateSecretCurve
+}
 export type RequestAddressLookup =
   | RequestAddressLookupByMnemonic
   | RequestAddressLookupByMnemonicId
   | RequestAddressLookupByQuantumRecovery
+  | RequestAddressLookupBySubstrateSecret
+
+export type RequestAddAccountSubstrateSecret = {
+  name: string
+  secret: string
+  curve: SubstrateSecretCurve
+}
 
 export type RequestAddAccountQuantumRecovery = {
   name: string
@@ -255,6 +269,7 @@ export interface AccountsMessages {
   "pri(accounts.add.derive)": [RequestAddAccountDerive, string[]]
   "pri(accounts.add.keypair)": [RequestAddAccountKeypair, string[]]
   "pri(accounts.add.quantumRecovery)": [RequestAddAccountQuantumRecovery, string]
+  "pri(accounts.add.substrateSecret)": [RequestAddAccountSubstrateSecret, string]
   "pri(accounts.taoAppBackup.read)": [RequestTaoAppBackupRead, ResponseTaoAppBackupRead]
   "pri(accounts.taoAppBackup.import)": [RequestTaoAppBackupImport, string[]]
   "pri(accounts.create.json)": [RequestAccountCreateFromJson, string[]] // TODO use add.keypair instead
