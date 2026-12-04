@@ -15,7 +15,7 @@ const Content = () => {
       <HeaderBlock
         title={t("Import a quantum-resistant account")}
         text={t(
-          "From the 32-byte seed its keys come from, or a TAOApp Wallet recovery export. An account imported from a seed has no recovery phrase: back up the seed.",
+          "From the 32-byte seed its keys come from, or a recovery export. An account imported from a seed has no recovery phrase: back up the seed.",
         )}
       />
       <Spacer small />

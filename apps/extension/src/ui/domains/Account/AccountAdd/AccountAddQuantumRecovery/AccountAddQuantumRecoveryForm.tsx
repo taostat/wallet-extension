@@ -30,7 +30,7 @@ const parse = (input: string): ParsedQuantumRecovery | Error | null => {
 
 /**
  * Imports a quantum-resistant account from the 32-byte seed subtensor derives its keys from, or
- * from a TAOApp Wallet recovery export, which also names the account type.
+ * from a recovery export, which also names the account type.
  */
 export const AccountAddQuantumRecoveryForm: FC<AccountAddPageProps> = ({ onSuccess }) => {
   const { t } = useTranslation()
@@ -113,7 +113,7 @@ export const AccountAddQuantumRecoveryForm: FC<AccountAddPageProps> = ({ onSucce
           value={input}
           onChange={(event) => setInput(event.target.value)}
           placeholder={t(
-            "Paste a 32-byte hex seed (0x…), a TAOApp Wallet recovery export, or a 24-word recovery phrase",
+            "Paste a 32-byte hex seed (0x…), a recovery export, or a 24-word recovery phrase",
           )}
           rows={5}
           spellCheck={false}

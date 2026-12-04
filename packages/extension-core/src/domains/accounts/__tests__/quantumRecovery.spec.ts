@@ -12,8 +12,7 @@ const ABANDON_ART = [...Array(23).fill("abandon"), "art"].join(" ")
 const ABANDON_ABOUT = [...Array(11).fill("abandon"), "about"].join(" ")
 const SEED = `0x${"29".repeat(32)}` as const
 
-// Account ids subtensor's bittensor-core gives seed 0x2929…29 and ABANDON_ART, from TAOApp Wallet's
-// native fixtures (latent-to/wallet-tao-app src/platform/subtensor-crypto/__fixtures__)
+// Account ids subtensor's bittensor-core gives seed 0x2929…29 and ABANDON_ART
 const VECTORS: [QuantumCurve, string, string, string][] = [
   [
     "bittensor-mldsa65-rotating",

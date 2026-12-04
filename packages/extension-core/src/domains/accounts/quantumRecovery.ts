@@ -1,5 +1,5 @@
 // Ways to import a Bittensor quantum-resistant account besides a recovery phrase: the 32-byte seed
-// that subtensor's `Keypair.from_seed` takes, or a TAOApp Wallet recovery export, a JSON object
+// that subtensor's `Keypair.from_seed` takes, or a recovery export, a JSON object
 // holding the account type and its seed or recovery phrase (with an optional passphrase).
 import type { QuantumCurve } from "@taostats-wallet/crypto"
 import { isMlDsaMnemonic } from "@taostats-wallet/crypto"
@@ -19,7 +19,7 @@ export const QUANTUM_RECOVERY_INVALID_ERROR =
 export const QUANTUM_RECOVERY_HASHED_ERROR =
   "Rotating sr25519 and ed25519 accounts can't be imported yet"
 
-/** TAOApp Wallet's account type names */
+/** the account type names a recovery export uses */
 const EXPORT_CURVES: Record<string, QuantumCurve> = {
   "mldsa65-fixed": "bittensor-mldsa65",
   "mldsa65-rotating": "bittensor-mldsa65-rotating",
