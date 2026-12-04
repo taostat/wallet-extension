@@ -10,11 +10,13 @@ import {
   getRotatingMlDsaDescriptor,
   hex,
   isAddressEqual,
+  isMlDsaCurve,
   isValidMnemonic,
   KeypairCurve,
   mnemonicToEntropy,
   normalizeAddress,
   utf8,
+  whenBittensorCoreLoaded,
 } from "@taostats-wallet/crypto"
 
 import type { Account, Mnemonic } from "../types"
@@ -324,6 +326,8 @@ export class Keyring {
     password: string,
   ): Promise<Account> {
     await this.checkPassword(password)
+    // quantum-resistant keys come from the WASM module, which the background script loads at startup
+    if (isMlDsaCurve(curve)) await whenBittensorCoreLoaded()
 
     const publicKey = getPublicKeyFromSecret(secretKey, curve)
     const encoding = addressEncodingFromCurve(curve)

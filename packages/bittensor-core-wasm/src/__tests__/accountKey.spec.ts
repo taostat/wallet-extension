@@ -1,17 +1,6 @@
 import { readFileSync } from "node:fs"
 import path from "node:path"
 
-import {
-  deriveFixedMlDsaKeypair,
-  deriveRotatingMlDsaKeypair,
-  entropyToSeed,
-  getRotatingMlDsaDescriptor,
-  getRotatingMlDsaKey,
-  MLDSA_HEADER_LENGTH,
-  MLDSA_SIGNER_ADDRESS_LENGTH,
-  mnemonicToEntropy,
-  verifyMlDsaTransaction,
-} from "@taostats-wallet/crypto"
 import { beforeAll, describe, expect, it } from "vitest"
 
 import { AccountKey, AccountType, generateMnemonic, loadBittensorCoreSync } from "../index"
@@ -96,66 +85,6 @@ describe("Falcon accounts", () => {
       expect(proof.subarray(0, 32)).toEqual(key.accountId)
       key.free()
     }
-  })
-})
-
-describe("ML-DSA accounts", () => {
-  let seed: Uint8Array
-  beforeAll(async () => {
-    seed = await entropyToSeed(mnemonicToEntropy(PHRASE), "bittensor-mldsa65")
-  })
-
-  it("restore the same accounts as the TypeScript implementation", () => {
-    const fixed = AccountKey.fromMnemonic(PHRASE, AccountType.MlDsa65)
-    const rotating = AccountKey.fromMnemonic(PHRASE, AccountType.MlDsa65Rotating)
-
-    expect(fixed.accountId).toEqual(deriveFixedMlDsaKeypair(seed, "").publicKey)
-    expect(rotating.accountId).toEqual(deriveRotatingMlDsaKeypair(seed, "").publicKey)
-    expect(rotating.descriptor).toEqual(getRotatingMlDsaDescriptor(seed.slice(0, 32)))
-
-    fixed.free()
-    rotating.free()
-  })
-
-  it("derive the same account from the 32-byte master the keyring stores", () => {
-    const master = seed.slice(0, 32)
-    const fromPhrase = AccountKey.fromMnemonic(PHRASE, AccountType.MlDsa65)
-    const fromMaster = AccountKey.fromSeed(master, AccountType.MlDsa65)
-    expect(fromMaster.accountId).toEqual(fromPhrase.accountId)
-    fromPhrase.free()
-    fromMaster.free()
-  })
-
-  it("sign fixed-key proofs the TypeScript verifier accepts", () => {
-    const key = AccountKey.fromMnemonic(PHRASE, AccountType.MlDsa65)
-    const payload = new TextEncoder().encode("call/nonce/era/genesis")
-    const proof = key.signTransaction(payload)
-
-    expect(proof.length).toBe(MLDSA_SIGNER_ADDRESS_LENGTH)
-    expect(verifyMlDsaTransaction(proof, payload)).toBe(true)
-    expect(verifyMlDsaTransaction(proof, new TextEncoder().encode("another call"))).toBe(false)
-    key.free()
-  })
-
-  it("sign rotating proofs with the same header as the TypeScript implementation", () => {
-    const master = seed.slice(0, 32)
-    const key = AccountKey.fromSeed(master, AccountType.MlDsa65Rotating).atGeneration(3n)
-    const proof = key.signTransaction(new TextEncoder().encode("call/nonce/era/genesis"))
-
-    const { keySeed, accountId, profile, generation, publicKey, nextCommitment } =
-      getRotatingMlDsaKey(master, 3n)
-    keySeed.fill(0)
-    const header = Uint8Array.from([
-      ...accountId,
-      2,
-      profile,
-      ...new Uint8Array(new BigUint64Array([generation]).buffer),
-      ...publicKey,
-      ...nextCommitment,
-    ])
-    expect(proof.length).toBe(MLDSA_SIGNER_ADDRESS_LENGTH)
-    expect(proof.subarray(0, MLDSA_HEADER_LENGTH)).toEqual(header)
-    key.free()
   })
 })
 

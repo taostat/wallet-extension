@@ -10,8 +10,8 @@ import {
   getRotatingMlDsaAccountId,
   MLDSA_FIXED_PROFILE,
   MLDSA_ROTATING_PROFILE,
-  verifyMlDsaTransaction,
 } from "@taostats-wallet/crypto"
+import { verifyMlDsaTransaction } from "@taostats-wallet/crypto/src/mldsa/__tests__/verifyMlDsaTransaction"
 import {
   getSigningPayloadBytes,
   MLDSA_PROOF_LENGTH,

@@ -48,6 +48,7 @@
     "@taostats-wallet/balances": "workspace:*",
     "@taostats-wallet/chaindata-provider": "workspace:*",
     "@taostats-wallet/cross-chain": "workspace:*",
+    "@taostats-wallet/bittensor-core-wasm": "workspace:*",
     "@taostats-wallet/crypto": "workspace:*",
     "@taostats-wallet/icons": "workspace:*",
     "@taostats-wallet/sapi": "workspace:*",

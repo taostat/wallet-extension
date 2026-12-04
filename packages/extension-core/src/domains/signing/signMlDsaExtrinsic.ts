@@ -7,11 +7,9 @@ import { xxhashAsU8a } from "@polkadot/util-crypto"
 import {
   blake2b256,
   decodeSs58Address,
-  findFixedMlDsaKeyIndex,
-  getFixedMlDsaKey,
-  getRotatingMlDsaKey,
+  getFixedMlDsaAccountId,
+  getRotatingMlDsaAccountId,
   MLDSA_FIXED_PROFILE,
-  MlDsaKey,
   MlDsaProfile,
   signMlDsaTransaction,
 } from "@taostats-wallet/crypto"
@@ -48,18 +46,6 @@ export const acceptsMlDsaProfile = (registry: TypeRegistry, profile: MlDsaProfil
   return Array.from(profiles).includes(profile)
 }
 
-/** The key that signs: a fixed account's only key, or a rotating account's key of `generation` */
-const getMlDsaSigningKey = (
-  master: Uint8Array,
-  profile: MlDsaProfile,
-  generation: bigint | undefined,
-): MlDsaKey => {
-  if (profile === MLDSA_FIXED_PROFILE)
-    return getFixedMlDsaKey(master, findFixedMlDsaKeyIndex(master))
-  if (generation === undefined) throw new Error("Missing the key generation of a rotating account")
-  return getRotatingMlDsaKey(master, generation)
-}
-
 /** Storage key of `AdminUtils.HashedAccountsEnabled`, the switch governance can turn off */
 export const HASHED_ACCOUNTS_ENABLED_KEY = u8aToHex(
   new Uint8Array([...xxhashAsU8a("AdminUtils", 128), ...xxhashAsU8a("HashedAccountsEnabled", 128)]),
@@ -81,18 +67,24 @@ export const signMlDsaExtrinsic = (
 ): SignedExtrinsic => {
   if (!acceptsMlDsaProfile(registry, profile)) throw new Error(MLDSA_UNSUPPORTED_RUNTIME_ERROR)
 
-  const key = getMlDsaSigningKey(master, profile, generation)
-  try {
-    const [signer] = decodeSs58Address(payload.address)
-    if (!u8aEq(key.accountId, signer)) throw new Error(MLDSA_SIGNER_MISMATCH_ERROR)
-    const proof = signMlDsaTransaction(key, getSigningPayloadBytes(registry, payload))
-    const signedTransaction = createMlDsaTx(proof, getExtrinsicExtraAndCall(registry, payload))
-    return {
-      signature: u8aToHex(MLDSA_SIGNATURE_PLACEHOLDER),
-      signedTransaction: u8aToHex(signedTransaction),
-      hash: u8aToHex(blake2b256(signedTransaction)),
-    }
-  } finally {
-    key.keySeed.fill(0)
+  const accountId =
+    profile === MLDSA_FIXED_PROFILE
+      ? getFixedMlDsaAccountId(master)
+      : getRotatingMlDsaAccountId(master)
+  const [signer] = decodeSs58Address(payload.address)
+  if (!u8aEq(accountId, signer)) throw new Error(MLDSA_SIGNER_MISMATCH_ERROR)
+
+  const proof = signMlDsaTransaction(
+    master,
+    profile,
+    generation,
+    getSigningPayloadBytes(registry, payload),
+  )
+
+  const signedTransaction = createMlDsaTx(proof, getExtrinsicExtraAndCall(registry, payload))
+  return {
+    signature: u8aToHex(MLDSA_SIGNATURE_PLACEHOLDER),
+    signedTransaction: u8aToHex(signedTransaction),
+    hash: u8aToHex(blake2b256(signedTransaction)),
   }
 }

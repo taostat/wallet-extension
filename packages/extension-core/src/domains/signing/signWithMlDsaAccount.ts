@@ -2,7 +2,7 @@
 import { TypeRegistry } from "@polkadot/types"
 import { SignerPayloadJSON } from "@polkadot/types/types"
 import { DotNetworkId } from "@taostats-wallet/chaindata-provider"
-import { MLDSA_ROTATING_PROFILE } from "@taostats-wallet/crypto"
+import { MLDSA_ROTATING_PROFILE, whenBittensorCoreLoaded } from "@taostats-wallet/crypto"
 import { getAccountMlDsaProfile } from "@taostats-wallet/keyring"
 import { parseMetadataRpc } from "@taostats-wallet/scale"
 
@@ -53,6 +53,9 @@ export const signWithMlDsaAccount = async (
     profile === MLDSA_ROTATING_PROFILE
       ? await getRotatingMlDsaGeneration(chainId, metadataRpc, payload, options.isShieldedInner)
       : undefined
+
+  // keys come from the WASM module, which the background script loads at startup
+  await whenBittensorCoreLoaded()
 
   return withSecretKey(payload.address, (master) =>
     signMlDsaExtrinsic(registry, payload, master, profile, generation),

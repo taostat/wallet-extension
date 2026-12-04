@@ -19,7 +19,6 @@
     "clean": "rm -rf dist .turbo node_modules"
   },
   "devDependencies": {
-    "@taostats-wallet/crypto": "workspace:*",
     "@taostats-wallet/eslint-config": "workspace:*",
     "@taostats-wallet/tsconfig": "workspace:*",
     "eslint": "^8.57.1",

@@ -43,7 +43,6 @@
     "@taostats-wallet/chain-connectors": "workspace:*",
     "@taostats-wallet/chaindata-provider": "workspace:*",
     "@taostats-wallet/connection-meta": "workspace:*",
-    "@taostats-wallet/bittensor-core-wasm": "workspace:*",
     "@taostats-wallet/crypto": "workspace:*",
     "@taostats-wallet/keyring": "workspace:*",
     "@taostats-wallet/sapi": "workspace:*",

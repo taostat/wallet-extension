@@ -1,44 +1,43 @@
-import { concatBytes, utf8ToBytes } from "@noble/hashes/utils.js"
-import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js"
 import { hex } from "@scure/base"
 import { describe, expect, it } from "vitest"
 
-import type { MlDsaKey } from "."
 import {
   decodeMlDsaReceivingAddress,
   decodeReceivingAddress,
-  deriveMlDsaKeySeed,
   encodeMlDsaReceivingAddress,
-  findFixedMlDsaKeyIndex,
   getFixedMlDsaAccountId,
-  getFixedMlDsaKey,
-  getMlDsaCommitment,
-  getMlDsaDescriptor,
+  getMlDsaAccountId,
   getRotatingMlDsaAccountId,
   getRotatingMlDsaDescriptor,
-  getRotatingMlDsaKey,
   isMlDsaMnemonic,
-  MLDSA_COMMITMENT_LENGTH,
   MLDSA_FIXED_PROFILE,
-  MLDSA_HEADER_LENGTH,
-  MLDSA_PUBLIC_KEY_LENGTH,
   MLDSA_ROTATING_PROFILE,
   MLDSA_SIGNER_ADDRESS_LENGTH,
   signMlDsaTransaction,
-  verifyMlDsaTransaction,
 } from "."
 import { encodeAddressSs58 } from "../address/encoding/ss58"
 import { addressFromMnemonic, deriveKeypair, getPublicKeyFromSecret } from "../derivation"
 import { entropyToSeed, mnemonicToEntropy } from "../mnemonic"
+import {
+  getMlDsaCommitment,
+  parseMlDsaProof,
+  verifyMlDsaSignature,
+  verifyMlDsaTransaction,
+} from "./__tests__/verifyMlDsaTransaction"
 
 // Vectors from Bittensor's reference implementation (subtensor v498):
 // sdk/bittensor-core/src/keys/mldsa.rs and docs/design/ml-dsa-accounts-spec.md
-// (as used by Talisman Wallet)
 const REFERENCE_MASTER = new Uint8Array(32).fill(7)
 const ABANDON_ART = [...Array(23).fill("abandon"), "art"].join(" ")
 const CURVE = "bittensor-mldsa65"
 const ROTATING_CURVE = "bittensor-mldsa65-rotating"
 const ABANDON_ABOUT = [...Array(11).fill("abandon"), "about"].join(" ")
+const PAYLOAD = new Uint8Array(300).fill(1)
+
+const sign = (
+  profile: typeof MLDSA_FIXED_PROFILE | typeof MLDSA_ROTATING_PROFILE,
+  generation?: bigint,
+) => signMlDsaTransaction(REFERENCE_MASTER, profile, generation, PAYLOAD)
 
 it.each([CURVE, ROTATING_CURVE] as const)(
   "%s keeps its secret key when the caller wipes a Buffer seed",
@@ -54,26 +53,14 @@ it.each([CURVE, ROTATING_CURVE] as const)(
 )
 
 describe("fixed ML-DSA-65 accounts", () => {
-  it("derives key seeds with the reference HKDF", () => {
-    expect(hex.encode(deriveMlDsaKeySeed(REFERENCE_MASTER, MLDSA_FIXED_PROFILE, 0))).toBe(
-      "753832bab3583b97195c3878523e70d03a5695675a62c6527a004ef1957cb736",
-    )
-  })
+  it("derives the reference account, whose key search skips account ids that are curve points", () => {
+    const accountId = getFixedMlDsaAccountId(REFERENCE_MASTER)
 
-  it("derives the reference account, skipping keys whose account id is a curve point", () => {
-    const index = findFixedMlDsaKeyIndex(REFERENCE_MASTER)
-    const key = getFixedMlDsaKey(REFERENCE_MASTER, index)
-
-    expect(index).toBe(3)
-    expect(hex.encode(key.accountId)).toBe(
+    // the reference master's first three keys give account ids that are curve points
+    expect(hex.encode(accountId)).toBe(
       "aa4018475de4922453c911cc9b469f6c5b0c85135e77a3db98d8f6fe325064ef",
     )
-    expect(hex.encode(getMlDsaDescriptor(key.profile, key.nextCommitment))).toBe(
-      "020553f8916ec9b0b73b929d66357198a2ca70b33070e3b740e00c35cfb310c1c03e7c6ec79aaa8fad9714f94504759de1bbe3bf504f81725e0c348466b05996f49b",
-    )
-    expect(encodeAddressSs58(key.accountId)).toBe(
-      "5Fuw396EmC877oPz39aopWXWdEwdJ3KkmYVzpWsDcPTsoy8d",
-    )
+    expect(encodeAddressSs58(accountId)).toBe("5Fuw396EmC877oPz39aopWXWdEwdJ3KkmYVzpWsDcPTsoy8d")
   })
 
   it("takes the master from the first half of the BIP39 seed, passphrase included", async () => {
@@ -112,62 +99,40 @@ describe("fixed ML-DSA-65 accounts", () => {
   })
 
   it("signs a payload into a proof that verifies only for that payload", () => {
-    const key = getFixedMlDsaKey(REFERENCE_MASTER, 3)
-    const payload = new Uint8Array(300).fill(1)
-
-    const proof = signMlDsaTransaction(key, payload)
+    const proof = sign(MLDSA_FIXED_PROFILE)
 
     expect(proof.length).toBe(MLDSA_SIGNER_ADDRESS_LENGTH)
-    expect(proof.subarray(0, 32)).toEqual(key.accountId)
-    expect(verifyMlDsaTransaction(proof, payload)).toBe(true)
+    expect(proof.subarray(0, 32)).toEqual(getFixedMlDsaAccountId(REFERENCE_MASTER))
+    expect(verifyMlDsaTransaction(proof, PAYLOAD)).toBe(true)
     expect(verifyMlDsaTransaction(proof, new Uint8Array(300))).toBe(false)
   })
 
-  it.each<[string, Partial<MlDsaKey>]>([
-    ["another account id", { accountId: getFixedMlDsaAccountId(new Uint8Array(32).fill(8)) }],
-    ["a later generation", { generation: 1n }],
-  ])("rejects a proof whose header claims %s", (_, claim) => {
-    const key = getFixedMlDsaKey(REFERENCE_MASTER, 3)
-    const payload = new Uint8Array(300).fill(1)
+  it.each([
+    ["another account id", 0],
+    ["a later generation", 34],
+  ])("makes proofs that fail once their header claims %s", (_, offset) => {
+    const proof = sign(MLDSA_FIXED_PROFILE)
+    proof[offset] ^= 1
 
-    const proof = signMlDsaTransaction({ ...key, ...claim }, payload)
-
-    expect(verifyMlDsaTransaction(proof, payload)).toBe(false)
+    expect(verifyMlDsaTransaction(proof, PAYLOAD)).toBe(false)
   })
-
-  it.each([0, 1, 2])(
-    "rejects a proof from skipped key %i, whose account id is a curve point",
-    (index) => {
-      const key = getFixedMlDsaKey(REFERENCE_MASTER, index)
-      const payload = new Uint8Array(300).fill(1)
-
-      const proof = signMlDsaTransaction(key, payload)
-
-      expect(verifyMlDsaTransaction(proof, payload)).toBe(false)
-    },
-  )
 })
 
 describe("rotating ML-DSA-65 accounts", () => {
-  it("derives each generation's key seed with the reference HKDF", () => {
-    expect(hex.encode(deriveMlDsaKeySeed(REFERENCE_MASTER, MLDSA_ROTATING_PROFILE, 0))).toBe(
-      "ee5932d8d7f72ace8a35e6a7adaf0ddc3f247fb361e4a5002653af9fbc30675d",
-    )
-    expect(hex.encode(deriveMlDsaKeySeed(REFERENCE_MASTER, MLDSA_ROTATING_PROFILE, 41n))).toBe(
-      "226f863895c02488668a98d3bddf3796368b9616de8cea8143c65a9ee92ca379",
-    )
-  })
-
   it("keeps one account across generations, each key committing to the next", () => {
-    const first = getRotatingMlDsaKey(REFERENCE_MASTER, 0n)
-    const second = getRotatingMlDsaKey(REFERENCE_MASTER, 1n)
+    const first = parseMlDsaProof(sign(MLDSA_ROTATING_PROFILE, 0n))
+    const second = parseMlDsaProof(sign(MLDSA_ROTATING_PROFILE, 1n))
 
     expect(second.accountId).toEqual(first.accountId)
+    expect(first.accountId).toEqual(getRotatingMlDsaAccountId(REFERENCE_MASTER))
     expect(second.publicKey).not.toEqual(first.publicKey)
     expect(first.nextCommitment).toEqual(getMlDsaCommitment(second.publicKey))
-    expect(getRotatingMlDsaDescriptor(REFERENCE_MASTER)).toEqual(
-      getMlDsaDescriptor(MLDSA_ROTATING_PROFILE, getMlDsaCommitment(first.publicKey)),
+    // the descriptor commits to the first key, and the account id to the descriptor
+    const descriptor = getRotatingMlDsaDescriptor(REFERENCE_MASTER)
+    expect(descriptor).toEqual(
+      Uint8Array.from([2, MLDSA_ROTATING_PROFILE, ...getMlDsaCommitment(first.publicKey)]),
     )
+    expect(getMlDsaAccountId(descriptor)).toEqual(first.accountId)
   })
 
   it("gives the same phrase a different address than its standard account", async () => {
@@ -186,35 +151,26 @@ describe("rotating ML-DSA-65 accounts", () => {
   })
 
   it("signs with the key the previous generation committed to, committing to the next", () => {
-    const key = getRotatingMlDsaKey(REFERENCE_MASTER, 41n)
-    const payload = new Uint8Array(300).fill(1)
+    const proof = sign(MLDSA_ROTATING_PROFILE, 41n)
+    const { generation, publicKey, nextCommitment } = parseMlDsaProof(proof)
 
-    const proof = signMlDsaTransaction(key, payload)
-    const header = proof.subarray(0, MLDSA_HEADER_LENGTH)
-    const publicKey = header.subarray(42, 42 + MLDSA_PUBLIC_KEY_LENGTH)
-    const verifies = (signed: Uint8Array) =>
-      ml_dsa65.verify(
-        proof.subarray(MLDSA_HEADER_LENGTH),
-        concatBytes(utf8ToBytes("bittensor/ms/v2/transaction"), header, signed),
-        publicKey,
-        { context: utf8ToBytes("bittensor/ms/v2/tx") },
-      )
-
+    expect(generation).toBe(41n)
     expect(getMlDsaCommitment(publicKey)).toEqual(
-      getRotatingMlDsaKey(REFERENCE_MASTER, 40n).nextCommitment,
+      parseMlDsaProof(sign(MLDSA_ROTATING_PROFILE, 40n)).nextCommitment,
     )
-    expect(header.subarray(-MLDSA_COMMITMENT_LENGTH)).toEqual(
-      getMlDsaCommitment(getRotatingMlDsaKey(REFERENCE_MASTER, 42n).publicKey),
+    expect(nextCommitment).toEqual(
+      getMlDsaCommitment(parseMlDsaProof(sign(MLDSA_ROTATING_PROFILE, 42n)).publicKey),
     )
-    expect(verifies(payload)).toBe(true)
-    expect(verifies(new Uint8Array(300))).toBe(false)
+    expect(verifyMlDsaSignature(proof, PAYLOAD)).toBe(true)
+    expect(verifyMlDsaSignature(proof, new Uint8Array(300))).toBe(false)
   })
 
-  it("is refused by verifyMlDsaTransaction, which checks standard accounts only", () => {
-    const key = getRotatingMlDsaKey(REFERENCE_MASTER, 41n)
-    const payload = new Uint8Array(300).fill(1)
+  it("is refused by the fixed-key check, which only standard accounts pass", () => {
+    expect(verifyMlDsaTransaction(sign(MLDSA_ROTATING_PROFILE, 41n), PAYLOAD)).toBe(false)
+  })
 
-    expect(verifyMlDsaTransaction(signMlDsaTransaction(key, payload), payload)).toBe(false)
+  it("refuses to sign without the generation", () => {
+    expect(() => sign(MLDSA_ROTATING_PROFILE)).toThrow("key generation")
   })
 
   it("round-trips its receiving address, and rejects a damaged one", () => {
@@ -229,7 +185,9 @@ describe("rotating ML-DSA-65 accounts", () => {
     const damaged = `${address.slice(0, 50)}${address[50] === "A" ? "B" : "A"}${address.slice(51)}`
     expect(() => decodeMlDsaReceivingAddress(damaged)).toThrow()
     expect(() =>
-      encodeMlDsaReceivingAddress(getMlDsaDescriptor(MLDSA_FIXED_PROFILE, descriptor.subarray(2))),
+      encodeMlDsaReceivingAddress(
+        Uint8Array.from([2, MLDSA_FIXED_PROFILE, ...descriptor.subarray(2)]),
+      ),
     ).toThrow()
   })
 })

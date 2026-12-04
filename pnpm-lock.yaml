@@ -324,6 +324,9 @@ importers:
       '@taostats-wallet/balances':
         specifier: workspace:*
         version: link:../../packages/balances
+      '@taostats-wallet/bittensor-core-wasm':
+        specifier: workspace:*
+        version: link:../../packages/bittensor-core-wasm
       '@taostats-wallet/chaindata-provider':
         specifier: workspace:*
         version: link:../../packages/chaindata-provider
@@ -1010,9 +1013,6 @@ importers:
 
   packages/bittensor-core-wasm:
     devDependencies:
-      '@taostats-wallet/crypto':
-        specifier: workspace:*
-        version: link:../crypto
       '@taostats-wallet/eslint-config':
         specifier: workspace:*
         version: link:../../config/eslint-config
@@ -1191,9 +1191,6 @@ importers:
       '@noble/hashes':
         specifier: 2.4.0
         version: 2.4.0
-      '@noble/post-quantum':
-        specifier: 0.7.1
-        version: 0.7.1
       '@polkadot/util-crypto':
         specifier: 13.5.3
         version: 13.5.3(@polkadot/util@13.5.3)
@@ -1206,6 +1203,9 @@ importers:
       '@scure/bip39':
         specifier: 2.4.0
         version: 2.4.0
+      '@taostats-wallet/bittensor-core-wasm':
+        specifier: workspace:*
+        version: link:../bittensor-core-wasm
       bech32:
         specifier: 2.0.0
         version: 2.0.0
@@ -1222,6 +1222,9 @@ importers:
         specifier: 1.6.1
         version: 1.6.1
     devDependencies:
+      '@noble/post-quantum':
+        specifier: 0.7.1
+        version: 0.7.1
       '@taostats-wallet/eslint-config':
         specifier: workspace:*
         version: link:../../config/eslint-config
@@ -1300,9 +1303,6 @@ importers:
       '@taostats-wallet/balances':
         specifier: workspace:*
         version: link:../balances
-      '@taostats-wallet/bittensor-core-wasm':
-        specifier: workspace:*
-        version: link:../bittensor-core-wasm
       '@taostats-wallet/chain-connectors':
         specifier: workspace:*
         version: link:../chain-connectors

@@ -5,6 +5,7 @@ import {
   validateMnemonic,
 } from "@scure/bip39"
 import { wordlist } from "@scure/bip39/wordlists/english.js"
+import { whenBittensorCoreLoaded } from "@taostats-wallet/bittensor-core-wasm"
 
 import type { KeypairCurve } from "../types"
 import { isMlDsaCurve } from "../mldsa/curves"
@@ -68,8 +69,12 @@ export const entropyToSeed = async (
   curve: KeypairCurve,
   password?: string,
 ) => {
-  if (isMlDsaCurve(curve) && entropy.length !== MLDSA_ENTROPY_LENGTH)
-    throw new Error("Quantum-resistant accounts require a 24-word recovery phrase")
+  if (isMlDsaCurve(curve)) {
+    if (entropy.length !== MLDSA_ENTROPY_LENGTH)
+      throw new Error("Quantum-resistant accounts require a 24-word recovery phrase")
+    // their keys come from the WASM module, which the background script loads at startup
+    await whenBittensorCoreLoaded()
+  }
 
   const type = getSeedDerivationType(curve)
 

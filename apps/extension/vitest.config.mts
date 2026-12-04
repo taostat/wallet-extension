@@ -29,6 +29,11 @@ export default defineConfig({
     globals: true,
     testTimeout: 20_000,
     env: { PORT_PREFIX: "taostats" },
-    setupFiles: ["fake-indexeddb/auto", path.join(coreTests, "setup.ts"), "./tests/mocks/index.ts"],
+    setupFiles: [
+      "fake-indexeddb/auto",
+      path.join(coreTests, "setup.ts"),
+      "./tests/mocks/index.ts",
+      "../../packages/bittensor-core-wasm/vitest.setup.ts",
+    ],
   },
 })
