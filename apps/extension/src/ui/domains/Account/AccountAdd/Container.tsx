@@ -4,6 +4,7 @@ import { ChevronRight } from "@untitledui/icons/ChevronRight"
 import { Eye } from "@untitledui/icons/Eye"
 import { FilePlus01 } from "@untitledui/icons/FilePlus01"
 import { Link01 } from "@untitledui/icons/Link01"
+import { Upload01 } from "@untitledui/icons/Upload01"
 import { useTranslation } from "react-i18next"
 import { CtaButton } from "taostats-ui"
 
@@ -63,6 +64,13 @@ function NewAccountMethodButtons() {
         title={t("Import via JSON")}
         subtitle={t("Import your Taostats Wallet file")}
         to="/accounts/add/json"
+      />
+      <CtaButton
+        iconLeft={Upload01}
+        iconRight={ChevronRight}
+        title={t("Import from tao.app")}
+        subtitle={t("Moving from tao.app? Bring your accounts with its backup file")}
+        to="/accounts/add/tao-app"
       />
       <CtaButton
         iconLeft={Atom01}

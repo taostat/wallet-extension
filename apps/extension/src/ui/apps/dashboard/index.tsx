@@ -21,6 +21,7 @@ import { AccountAddMnemonicDashboardWizard } from "./routes/AccountAdd/AccountAd
 import { AccountAddQrDashboardWizard } from "./routes/AccountAdd/AccountAddQrWizard"
 import { AccountAddQuantumRecoveryPage } from "./routes/AccountAdd/AccountAddQuantumRecoveryPage"
 import { AccountAddSignetDashboardWizard } from "./routes/AccountAdd/AccountAddSignetWizard"
+import { AccountAddTaoAppBackupPage } from "./routes/AccountAdd/AccountAddTaoAppBackupPage"
 import { AccountAddWatchedPage } from "./routes/AccountAdd/AccountAddWatchedPage"
 import { PhishingPage } from "./routes/PhishingPage"
 import { PortfolioRoutes } from "./routes/Portfolio"
@@ -40,6 +41,7 @@ const DashboardInner = () => {
             <Route path="derived" element={<AccountAddDerivedPage />} />
             <Route path="json" element={<AccountAddJsonPage />} />
             <Route path="quantum-seed" element={<AccountAddQuantumRecoveryPage />} />
+            <Route path="tao-app" element={<AccountAddTaoAppBackupPage />} />
             <Route path="mnemonic/*" element={<AccountAddMnemonicDashboardWizard />} />
             <Route path="ledger/*" element={<AccountAddLedgerDashboardWizard />} />
             <Route path="qr/*" element={<AccountAddQrDashboardWizard />} />

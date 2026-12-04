@@ -22,6 +22,8 @@ const OBFUSCATE_LOG_MESSAGES: MessageTypes[] = [
   "pri(accounts.export.quantumRecovery)",
   "pri(accounts.taostatsAppImport)",
   "pri(accounts.add.quantumRecovery)",
+  "pri(accounts.taoAppBackup.read)",
+  "pri(accounts.taoAppBackup.import)",
   "pri(accounts.add.derive)",
   "pri(accounts.add.keypair)",
   "pri(accounts.create.json)",

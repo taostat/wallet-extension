@@ -18,6 +18,7 @@ import { HexString } from "@taostats-wallet/util"
 
 import type { RequestAccountsCatalogAction, Trees } from "./helpers.catalog"
 import type { QuantumRecovery } from "./quantumRecovery"
+import type { TaoAppBackupAccount } from "./taoAppBackup"
 import { Address } from "../../types/base"
 
 export type { RequestAccountsCatalogAction } from "./helpers.catalog"
@@ -220,6 +221,21 @@ export type RequestAddAccountQuantumRecovery = {
   curve: QuantumCurve
 }
 
+export type RequestTaoAppBackupRead = {
+  /** the .tawb file's content */
+  backup: string
+  password: string
+}
+
+export type ResponseTaoAppBackupRead = {
+  accounts: (TaoAppBackupAccount & { exists: boolean })[]
+}
+
+export type RequestTaoAppBackupImport = RequestTaoAppBackupRead & {
+  /** the backup's account ids to import */
+  ids: string[]
+}
+
 export type RequestNextDerivationPath = {
   mnemonicId: string
   curve: KeypairCurve
@@ -239,6 +255,8 @@ export interface AccountsMessages {
   "pri(accounts.add.derive)": [RequestAddAccountDerive, string[]]
   "pri(accounts.add.keypair)": [RequestAddAccountKeypair, string[]]
   "pri(accounts.add.quantumRecovery)": [RequestAddAccountQuantumRecovery, string]
+  "pri(accounts.taoAppBackup.read)": [RequestTaoAppBackupRead, ResponseTaoAppBackupRead]
+  "pri(accounts.taoAppBackup.import)": [RequestTaoAppBackupImport, string[]]
   "pri(accounts.create.json)": [RequestAccountCreateFromJson, string[]] // TODO use add.keypair instead
   "pri(accounts.forget)": [RequestAccountForget, boolean]
   "pri(accounts.export)": [RequestAccountExport, ResponseAccountExport]

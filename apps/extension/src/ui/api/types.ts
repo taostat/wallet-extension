@@ -43,6 +43,7 @@ import {
   SigningRequestID,
   SubstrateResponseSign,
   SubstrateResponseSubmitAndWatch,
+  TaoAppBackupAccount,
   Trees,
   UnsubscribeFn,
   ValidRequests,
@@ -131,6 +132,11 @@ export default interface MessageTypes {
     exportPw: string,
   ) => Promise<{ exportedJson: KeyringPair$Json }>
   accountExportQuantumRecovery: (address: string, password: string) => Promise<{ exported: string }>
+  taoAppBackupRead: (
+    backup: string,
+    password: string,
+  ) => Promise<{ accounts: (TaoAppBackupAccount & { exists: boolean })[] }>
+  taoAppBackupImport: (backup: string, password: string, ids: string[]) => Promise<string[]>
   accountExportAll: (
     password: string,
     exportPw: string,

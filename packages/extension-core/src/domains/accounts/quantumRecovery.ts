@@ -61,7 +61,6 @@ const parsePhrase = (phrase: unknown, passphrase?: unknown): QuantumRecovery => 
     : { kind: "mnemonic", phrase: normalized }
 }
 
-/** Refuses anything it doesn't fully understand, rather than dropping part of a secret */
 const parseExport = (text: string): ParsedQuantumRecovery => {
   let parsed: unknown
   try {
@@ -69,6 +68,18 @@ const parseExport = (text: string): ParsedQuantumRecovery => {
   } catch {
     throw invalid()
   }
+  return parseQuantumRecoveryExport(parsed)
+}
+
+/**
+ * Reads a recovery export already parsed from JSON, as tao.app also keeps them in its backups.
+ * Refuses anything it doesn't fully understand, rather than dropping part of a secret.
+ */
+export const parseQuantumRecoveryExport = (
+  parsed: unknown,
+): ParsedQuantumRecovery & {
+  curve: QuantumCurve
+} => {
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw invalid()
   const { cryptoType, recovery } = parsed as Record<string, unknown>
   if (!hasOnlyKeys(parsed, ["cryptoType", "recovery"])) throw invalid()

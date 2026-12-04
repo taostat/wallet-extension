@@ -23,6 +23,8 @@ import { log } from "extension-shared"
 import { combineLatest } from "rxjs"
 
 import type { MessageTypes, RequestTypes, ResponseType } from "../../types"
+import type { QuantumRecovery } from "./quantumRecovery"
+import type { TaoAppAccount, TaoAppAccountSecret } from "./taoAppBackup"
 import type {
   RequestAccountContactUpdate,
   RequestAccountCreateFromJson,
@@ -40,9 +42,12 @@ import type {
   RequestAddAccountQuantumRecovery,
   RequestAddressLookup,
   RequestNextDerivationPath,
+  RequestTaoAppBackupImport,
+  RequestTaoAppBackupRead,
   ResponseAccountExport,
   ResponseAccountExportQuantumRecovery,
   ResponseAccountTaostatsAppImport,
+  ResponseTaoAppBackupRead,
 } from "./types"
 import { genericAsyncSubscription } from "../../handlers/subscriptions"
 import { walletAnalytics } from "../../libs/Analytics"
@@ -56,6 +61,7 @@ import { sortAccounts } from "./helpers"
 import { formatQuantumRecoveryExport } from "./quantumRecovery"
 import { getQuantumRecoveryMaster } from "./quantumRecoveryKey"
 import { AccountsCatalogData, emptyCatalog } from "./store.catalog"
+import { clearTaoAppAccounts, readTaoAppBackup, toTaoAppBackupAccount } from "./taoAppBackup"
 
 // existing values for the method field, prior to keyring migration
 type AnalyticsAccountMethod =
@@ -357,6 +363,16 @@ export default class AccountsHandler extends ExtensionHandler {
     recovery,
     curve,
   }: RequestAddAccountQuantumRecovery): Promise<string> {
+    // the user just entered it, so has it backed up
+    return this.addQuantumRecovery(name, recovery, curve, true)
+  }
+
+  private async addQuantumRecovery(
+    name: string,
+    recovery: QuantumRecovery,
+    curve: RequestAddAccountQuantumRecovery["curve"],
+    confirmed: boolean,
+  ): Promise<string> {
     const password = await this.stores.password.getPassword()
     assert(password, "Not logged in")
     assert(isQuantumCurve(curve), "Not a quantum-resistant account type")
@@ -366,7 +382,7 @@ export default class AccountsHandler extends ExtensionHandler {
         type: "new-mnemonic",
         mnemonic: recovery.phrase,
         mnemonicName: `${name} Recovery Phrase`,
-        confirmed: true,
+        confirmed,
         curve,
         derivationPath: "",
         name,
@@ -382,6 +398,92 @@ export default class AccountsHandler extends ExtensionHandler {
       return account.address
     } finally {
       secretKey.fill(0)
+    }
+  }
+
+  /** Lists a tao.app backup's accounts, without their secrets, for the user to choose from */
+  private async taoAppBackupRead({
+    backup,
+    password,
+  }: RequestTaoAppBackupRead): Promise<ResponseTaoAppBackupRead> {
+    const accounts = await readTaoAppBackup(backup, password)
+    try {
+      return {
+        accounts: await Promise.all(
+          accounts.map(async (account) => ({
+            ...toTaoAppBackupAccount(account),
+            exists: !!(await keyringStore.getAccount(account.address)),
+          })),
+        ),
+      }
+    } finally {
+      clearTaoAppAccounts(accounts)
+    }
+  }
+
+  /**
+   * Imports the chosen accounts of a tao.app backup, decrypting it again so its secrets never
+   * wait in memory between the two steps. Accounts the wallet already has are left alone.
+   */
+  private async taoAppBackupImport({
+    backup,
+    password,
+    ids,
+  }: RequestTaoAppBackupImport): Promise<string[]> {
+    const accounts = await readTaoAppBackup(backup, password)
+    try {
+      const imported: string[] = []
+      for (const account of accounts) {
+        if (!account.secret || !ids.includes(account.id)) continue
+        if (await keyringStore.getAccount(account.address)) continue
+        imported.push(await this.addTaoAppAccount(account, account.secret))
+      }
+      walletAnalytics.capture("account import", { mode: "tao.app backup", count: imported.length })
+      return imported
+    } finally {
+      clearTaoAppAccounts(accounts)
+    }
+  }
+
+  private async addTaoAppAccount(
+    { name, address }: TaoAppAccount,
+    secret: TaoAppAccountSecret,
+  ): Promise<string> {
+    switch (secret.kind) {
+      case "phrase": {
+        const account = await keyringStore.addAccountDerive({
+          type: "new-mnemonic",
+          mnemonic: secret.mnemonic,
+          mnemonicName: `${name} Recovery Phrase`,
+          // tao.app may never have had the user write it down
+          confirmed: false,
+          curve: secret.curve,
+          derivationPath: "",
+          name,
+        })
+        this.captureAccountCreateEvent(account.address, account.type)
+        return account.address
+      }
+      case "key": {
+        const account = await keyringStore.addAccountKeypair({
+          name,
+          curve: secret.curve,
+          secretKey: secret.secretKey,
+        })
+        this.captureAccountCreateEvent(account.address, account.type)
+        return account.address
+      }
+      case "quantum":
+        return this.addQuantumRecovery(name, secret.recovery, secret.curve, false)
+      case "watched": {
+        const account = await keyringStore.addAccountExternal({
+          type: "watch-only",
+          name,
+          address,
+          isPortfolio: true,
+        })
+        return account.address
+      }
     }
   }
 
@@ -455,6 +557,10 @@ export default class AccountsHandler extends ExtensionHandler {
         return this.accountsAddDerive(request as RequestAddAccountDerive)
       case "pri(accounts.add.keypair)":
         return this.accountsAddKeypair(request as RequestAddAccountKeypair)
+      case "pri(accounts.taoAppBackup.read)":
+        return this.taoAppBackupRead(request as RequestTaoAppBackupRead)
+      case "pri(accounts.taoAppBackup.import)":
+        return this.taoAppBackupImport(request as RequestTaoAppBackupImport)
       case "pri(accounts.add.quantumRecovery)":
         return this.accountsAddQuantumRecovery(request as RequestAddAccountQuantumRecovery)
       case "pri(accounts.create.json)":
