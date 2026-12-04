@@ -58,7 +58,7 @@
     "graphql": "^16.9.0",
     "graphql-tag": "^2.12.6",
     "i18next": "^25.5.2",
-    "lodash-es": "4.17.21",
+    "lodash-es": "4.18.1",
     "lz-string": "^1.5.0",
     "p-queue": "8.1.0",
     "pako": "^2.1.0",
