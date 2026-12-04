@@ -110,6 +110,16 @@ describe("dapp signing with quantum-resistant accounts", () => {
     )
   })
 
+  test("refuses a dapp that opts in with anything but true", async () => {
+    await expectRefusedBeforePopup(
+      new RequestExtrinsicSign({
+        ...payload,
+        withSignedTransaction: "true" as unknown as boolean,
+      }),
+      "Quantum-resistant accounts need a dapp that accepts a signed transaction",
+    )
+  })
+
   test("returns the signed transaction, and watches it by its own hash", async () => {
     const response = signSubstrate(
       DAPP_URL,

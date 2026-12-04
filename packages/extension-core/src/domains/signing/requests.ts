@@ -23,7 +23,8 @@ const assertMlDsaRequestSupported = async ({ payload }: SubstrateSigningRequest[
   const network = await chaindataProvider.getNetworkByGenesisHash(payload.genesisHash)
   if (!network || !isBittensorNetworkId(network.id)) throw new Error(MLDSA_NETWORK_ERROR)
 
-  if (!payload.withSignedTransaction) throw new Error(MLDSA_SIGNED_TRANSACTION_ERROR)
+  // only `true` opts in: a dapp must not get a signed transaction it didn't explicitly ask for
+  if (payload.withSignedTransaction !== true) throw new Error(MLDSA_SIGNED_TRANSACTION_ERROR)
 }
 
 export const signSubstrate = async (

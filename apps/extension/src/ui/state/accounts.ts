@@ -34,6 +34,8 @@ export const accountsMap$ = accounts$.pipe(
   map((accounts) =>
     Object.fromEntries(accounts.map((account) => [normalizeAddress(account.address), account])),
   ),
+  // every account picker reads this map: build it once for all of them
+  shareReplay({ bufferSize: 1, refCount: true }),
 )
 
 export const [useAccountsMap] = bind(accountsMap$)

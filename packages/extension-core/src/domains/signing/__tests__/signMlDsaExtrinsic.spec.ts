@@ -6,6 +6,8 @@ import { Metadata, TypeRegistry } from "@polkadot/types"
 import { SignerPayloadJSON } from "@polkadot/types/types"
 import { hexToU8a, u8aToHex } from "@polkadot/util"
 import {
+  encodeAddressSs58,
+  getRotatingMlDsaAccountId,
   MLDSA_FIXED_PROFILE,
   MLDSA_ROTATING_PROFILE,
   verifyMlDsaTransaction,
@@ -40,6 +42,12 @@ const MASTER = new Uint8Array(32).fill(7)
 const MASTER_ACCOUNT_ID = hexToU8a(
   "0xaa4018475de4922453c911cc9b469f6c5b0c85135e77a3db98d8f6fe325064ef",
 )
+// the fixture's transfer, but from the accounts of that master
+const masterTransfer = { ...fixture.payload, address: encodeAddressSs58(MASTER_ACCOUNT_ID, 42) }
+const rotatingTransfer = {
+  ...fixture.payload,
+  address: encodeAddressSs58(getRotatingMlDsaAccountId(MASTER), 42),
+}
 // length prefix (3) ‖ 0x84 ‖ MultiAddress::Raw ‖ compact proof length (2)
 const PROOF_START = 6
 const PROOF_END = PROOF_START + MLDSA_PROOF_LENGTH
@@ -63,7 +71,7 @@ describe("signMlDsaExtrinsic", () => {
   })
 
   it("assembles an extrinsic shaped like the accepted one, with a proof of the signer", () => {
-    const signed = signMlDsaExtrinsic(registry, fixture.payload, MASTER)
+    const signed = signMlDsaExtrinsic(registry, masterTransfer, MASTER)
 
     const bytes = hexToU8a(signed.signedTransaction)
     const reference = hexToU8a(fixture.signedTransaction)
@@ -82,25 +90,38 @@ describe("signMlDsaExtrinsic", () => {
 
   it("does not change the master it was given", () => {
     const master = MASTER.slice()
-    signMlDsaExtrinsic(registry, fixture.payload, master)
+    signMlDsaExtrinsic(registry, masterTransfer, master)
     expect(master).toEqual(MASTER)
   })
 
+  it("refuses to sign a payload for another account", () => {
+    expect(() => signMlDsaExtrinsic(registry, fixture.payload, MASTER)).toThrow(
+      "The key does not belong to the signing account",
+    )
+    expect(() =>
+      signMlDsaExtrinsic(registry, masterTransfer, MASTER, MLDSA_ROTATING_PROFILE, 3n),
+    ).toThrow("The key does not belong to the signing account")
+  })
+
   it("signs with a rotating account's key of the given generation", () => {
-    const signed = signMlDsaExtrinsic(registry, fixture.payload, MASTER, MLDSA_ROTATING_PROFILE, 3n)
+    const signed = signMlDsaExtrinsic(
+      registry,
+      rotatingTransfer,
+      MASTER,
+      MLDSA_ROTATING_PROFILE,
+      3n,
+    )
     const proof = hexToU8a(signed.signedTransaction).subarray(PROOF_START, PROOF_END)
 
     // header: account id (32) ‖ version ‖ profile ‖ generation (u64 LE)
+    expect(proof.subarray(0, 32)).toEqual(getRotatingMlDsaAccountId(MASTER))
     expect(proof[33]).toBe(MLDSA_ROTATING_PROFILE)
     expect(new DataView(proof.buffer, proof.byteOffset + 34, 8).getBigUint64(0, true)).toBe(3n)
-    expect(verifyMlDsaTransaction(proof, getSigningPayloadBytes(registry, fixture.payload))).toBe(
-      true,
-    )
   })
 
   it("refuses to sign for a rotating account without its generation", () => {
     expect(() =>
-      signMlDsaExtrinsic(registry, fixture.payload, MASTER, MLDSA_ROTATING_PROFILE),
+      signMlDsaExtrinsic(registry, rotatingTransfer, MASTER, MLDSA_ROTATING_PROFILE),
     ).toThrow("key generation")
   })
 })

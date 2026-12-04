@@ -1,10 +1,5 @@
 import type { ReceivingAddress } from "@taostats-wallet/crypto"
-import {
-  addressFromPublicKey,
-  decodeReceivingAddress,
-  hex,
-  isReceivingAddress,
-} from "@taostats-wallet/crypto"
+import { addressFromPublicKey, decodeReceivingAddress, hex } from "@taostats-wallet/crypto"
 import { FixedSizeBinary } from "@taostats-wallet/scale"
 
 // Adapted from Talisman Wallet (GPL-3.0)
@@ -20,7 +15,8 @@ export type ReceivingRecipient = {
 export const parseReceivingAddress = (
   value: string | null | undefined,
 ): ReceivingRecipient | null => {
-  if (!value || !isReceivingAddress(value)) return null
+  // decoding checks the prefix, length and checksum
+  if (!value) return null
   try {
     const { kind, descriptor, accountId } = decodeReceivingAddress(value)
     return {

@@ -10,8 +10,10 @@ import { useAccountByAddress } from "@ui/state"
 export const AuthorisedSiteAccount: FC<{
   address: string
   isConnected: boolean
+  /** why the account can't be connected yet */
+  disabledReason?: string
   onChange: (val: boolean) => void
-}> = ({ address, isConnected, onChange }) => {
+}> = ({ address, isConnected, disabledReason, onChange }) => {
   const account = useAccountByAddress(address)
 
   const handleChange: ChangeEventHandler<HTMLInputElement> = useCallback(
@@ -36,7 +38,10 @@ export const AuthorisedSiteAccount: FC<{
         </div>
         <AccountTypeIcon account={account} className="text-fg-brand text-md" />
       </div>
-      <Toggle checked={isConnected} onChange={handleChange} />
+      {disabledReason && (
+        <span className="text-fg-secondary shrink-0 text-xs">{disabledReason}</span>
+      )}
+      <Toggle checked={isConnected} disabled={!!disabledReason} onChange={handleChange} />
     </div>
   )
 }

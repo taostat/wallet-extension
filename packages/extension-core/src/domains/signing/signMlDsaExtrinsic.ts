@@ -2,10 +2,11 @@
 // Adapted from Talisman Wallet (GPL-3.0)
 import { TypeRegistry } from "@polkadot/types"
 import { Codec, SignerPayloadJSON } from "@polkadot/types/types"
-import { u8aToHex } from "@polkadot/util"
+import { u8aEq, u8aToHex } from "@polkadot/util"
 import { xxhashAsU8a } from "@polkadot/util-crypto"
 import {
   blake2b256,
+  decodeSs58Address,
   findFixedMlDsaKeyIndex,
   getFixedMlDsaKey,
   getRotatingMlDsaKey,
@@ -65,6 +66,8 @@ export const HASHED_ACCOUNTS_ENABLED_KEY = u8aToHex(
 )
 export const SCALE_TRUE = "0x01"
 
+export const MLDSA_SIGNER_MISMATCH_ERROR = "The key does not belong to the signing account"
+
 /**
  * ML-DSA signs the whole payload, never its hash, and the extrinsic carries the proof in its signer
  * field (`MultiAddress::Raw`). The signature field holds a fixed placeholder.
@@ -80,6 +83,8 @@ export const signMlDsaExtrinsic = (
 
   const key = getMlDsaSigningKey(master, profile, generation)
   try {
+    const [signer] = decodeSs58Address(payload.address)
+    if (!u8aEq(key.accountId, signer)) throw new Error(MLDSA_SIGNER_MISMATCH_ERROR)
     const proof = signMlDsaTransaction(key, getSigningPayloadBytes(registry, payload))
     const signedTransaction = createMlDsaTx(proof, getExtrinsicExtraAndCall(registry, payload))
     return {

@@ -1,5 +1,6 @@
 // Adapted from Talisman Wallet (GPL-3.0)
 import { useQuery } from "@tanstack/react-query"
+import { Token } from "@taostats-wallet/chaindata-provider"
 import { ScaleApi } from "@taostats-wallet/sapi"
 import { useTranslation } from "react-i18next"
 
@@ -30,13 +31,19 @@ const hasConstant = (sapi: ScaleApi, pallet: string, constant: string) => {
 export const useRecipientRegistration = (
   sapi: ScaleApi | null | undefined,
   recipient: ReceivingRecipient | null | undefined,
+  tokenType: Token["type"] | undefined,
 ) => {
   const { t } = useTranslation()
 
   return useQuery({
-    queryKey: ["recipientRegistration", sapi?.id, recipient?.receivingAddress],
+    queryKey: ["recipientRegistration", sapi?.id, recipient?.receivingAddress, tokenType],
     queryFn: async (): Promise<RecipientRegistration | null> => {
       if (!sapi || !recipient) return null
+
+      if (tokenType !== "substrate-native")
+        throw new RecipientRefusedError(
+          t("Only {{symbol}} can be sent to a receiving address", { symbol: "TAO" }),
+        )
 
       if (!hasConstant(sapi, "HashedAccounts", "RegistrationDeposit"))
         throw new RecipientRefusedError(t("This network doesn't support receiving addresses"))

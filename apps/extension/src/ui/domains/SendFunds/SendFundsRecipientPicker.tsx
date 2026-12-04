@@ -14,6 +14,7 @@ import { Eye } from "@untitledui/icons/Eye"
 import { Home01 } from "@untitledui/icons/Home01"
 import { User01 } from "@untitledui/icons/User01"
 import {
+  isAccountBittensorMlDsa,
   isAccountCompatibleWithNetwork,
   isAccountOwned,
   isAddressCompatibleWithNetwork,
@@ -121,7 +122,18 @@ export const SendFundsRecipientPicker = () => {
     // => no need to add an entry
     if (matchingAccounts.length) return null
 
-    if (isAddressValid(search) && isAddressCompatibleWithNetwork(network, search)) {
+    // an address of our own quantum-resistant account can't receive off Bittensor
+    const canReceiveOnNetwork = (address: string) =>
+      isAddressValid(address) &&
+      isAddressCompatibleWithNetwork(network, address) &&
+      !allAccounts.some(
+        (account) =>
+          isAccountBittensorMlDsa(account) &&
+          isAddressEqual(account.address, address) &&
+          !isAccountCompatibleWithNetwork(network, account),
+      )
+
+    if (canReceiveOnNetwork(search)) {
       if (network.platform === "polkadot" && isSs58Address(search)) {
         const [, ss58Format] = decodeSs58Address(search)
         return {
@@ -133,7 +145,7 @@ export const SendFundsRecipientPicker = () => {
     }
 
     return null
-  }, [matchingAccounts.length, network, search])
+  }, [allAccounts, matchingAccounts.length, network, search])
 
   const handleSelect = useCallback(
     (address: string) => {

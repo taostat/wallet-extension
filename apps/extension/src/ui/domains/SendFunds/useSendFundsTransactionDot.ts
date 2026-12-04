@@ -6,7 +6,6 @@ import { ScaleApi } from "@taostats-wallet/sapi"
 import { SignerPayloadJSON } from "extension-core"
 import { log } from "extension-shared"
 import { useEffect, useMemo, useState } from "react"
-import { useTranslation } from "react-i18next"
 
 import { api } from "@ui/api"
 import { useScaleApi } from "@ui/hooks/sapi/useScaleApi"
@@ -40,7 +39,7 @@ export const useSendFundsTransactionDot = ({
   const qSapi = useScaleApi(token?.networkId)
 
   // sending to an unregistered receiving address registers it, in the same transaction
-  const qRegistration = useRecipientRegistration(qSapi?.data, receivingRecipient)
+  const qRegistration = useRecipientRegistration(qSapi?.data, receivingRecipient, token?.type)
   const registrationDeposit =
     qRegistration.data?.status === "unregistered" ? qRegistration.data.deposit : null
   const isRegistering = registrationDeposit !== null
@@ -197,8 +196,6 @@ const usePayload = ({
   requireNonZero?: boolean
   isLocked: boolean
 }) => {
-  const { t } = useTranslation()
-
   return useQuery({
     queryKey: [
       "callData",
@@ -218,12 +215,6 @@ const usePayload = ({
     queryFn: async () => {
       if (!token?.networkId || network?.platform !== "polkadot" || !from || !to || !sapi || !method)
         return null
-      if (receivingRecipient && token.type !== "substrate-native")
-        throw new Error(
-          t("Only {{symbol}} can be sent to a receiving address", {
-            symbol: network.nativeCurrency?.symbol ?? "TAO",
-          }),
-        )
       if (receivingRecipient && !registration) return null
       if (requireNonZero && !BigInt(value)) return null
 
