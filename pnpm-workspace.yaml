@@ -149,6 +149,7 @@ overrides:
   "cipher-base@<=1.0.4": ">=1.0.5"
   "@metamask/sdk-communication-layer@>=0.16.0 <=0.33.0": ">=0.33.1"
   "@metamask/sdk@>=0.16.0 <=0.33.0": ">=0.33.1"
+  "bitcoinjs-lib": "7.0.2"
   "axios@>=1.0.0 <1.12.0": ">=1.12.0"
   "vite@>=5.2.6 <=5.4.20": ">=5.4.21"
   "playwright@<1.55.1": ">=1.55.1"
