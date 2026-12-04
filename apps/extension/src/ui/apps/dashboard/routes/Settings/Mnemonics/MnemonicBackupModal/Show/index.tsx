@@ -25,8 +25,7 @@ export const ShowMnemonic = () => {
 
   const handleUnlocked = useCallback(() => setIsUnlocked(true), [])
 
-  const widthClass =
-    isUnlocked || stage === Stages.Verify ? "!w-[500px]" : "!w-[400px]"
+  const widthClass = isUnlocked || stage === Stages.Verify ? "!w-[500px]" : "!w-[400px]"
 
   if (!mnemonic)
     return (

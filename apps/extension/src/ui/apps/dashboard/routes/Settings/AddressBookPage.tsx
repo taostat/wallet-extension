@@ -98,7 +98,9 @@ const AddressBookContactItem = ({ contact, handleDelete, handleEdit }: ContactIt
         address={contact.address}
         genesisHash={contact.genesisHash}
       />
-      <div className={classNames("flex grow flex-col items-start overflow-hidden", contentClassName)}>
+      <div
+        className={classNames("flex grow flex-col items-start overflow-hidden", contentClassName)}
+      >
         <div className={classNames("text-fg-primary truncate font-medium", titleClassName)}>
           {contact.name}
         </div>
@@ -200,7 +202,7 @@ const Content = () => {
             <Button
               onClick={open}
               iconLeft={Plus}
-              className="!border-0 !bg-fg-brand shadow-none hover:!bg-fg-brand/90 !text-black focus-visible:ring-0"
+              className="!bg-fg-brand hover:!bg-fg-brand/90 !border-0 !text-black shadow-none focus-visible:ring-0"
             >
               {t("Add a contact")}
             </Button>

@@ -53,13 +53,21 @@ export const SettingsRoutes = () => (
           <Route
             path="ethereum"
             element={
-              <Navigate to="/settings/networks-tokens/networks" replace state={{ platform: "ethereum" }} />
+              <Navigate
+                to="/settings/networks-tokens/networks"
+                replace
+                state={{ platform: "ethereum" }}
+              />
             }
           />
           <Route
             path="polkadot"
             element={
-              <Navigate to="/settings/networks-tokens/networks" replace state={{ platform: "polkadot" }} />
+              <Navigate
+                to="/settings/networks-tokens/networks"
+                replace
+                state={{ platform: "polkadot" }}
+              />
             }
           />
           <Route path="*" element={<Navigate to="" replace />} />

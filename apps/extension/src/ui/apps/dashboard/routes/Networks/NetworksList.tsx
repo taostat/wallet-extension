@@ -199,7 +199,7 @@ const NetworkRow: FC<{
         {network.isTestnet && <TestnetPill />}
         {isNetworkCustom(network) && <CustomPill />}
         <div className="min-w-[44px] shrink-0 grow"></div>
-        <ChevronRight className="transition-none shrink-0 text-lg" />
+        <ChevronRight className="shrink-0 text-lg transition-none" />
       </ListButton>
       <Toggle
         className="absolute right-10 top-1/2 -translate-y-1/2 p-2"

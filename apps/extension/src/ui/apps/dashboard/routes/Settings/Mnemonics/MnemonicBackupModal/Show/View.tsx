@@ -58,7 +58,7 @@ export const ViewMnemonic: FC<ShowMnemonicProps> = ({ handleComplete }) => {
           <Button
             onClick={handleComplete}
             disabled={!mnemonicInfo?.confirmed || !canConfirm}
-            className="!border-0 !bg-fg-brand shadow-none hover:!bg-fg-brand/90 !text-black focus-visible:ring-0"
+            className="!bg-fg-brand hover:!bg-fg-brand/90 !border-0 !text-black shadow-none focus-visible:ring-0"
           >
             {t("Verify my recovery phrase")}
           </Button>
