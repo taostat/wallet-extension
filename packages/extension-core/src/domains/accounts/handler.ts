@@ -5,9 +5,12 @@ import { assert, objectSpread, stringToU8a, u8aToHex } from "@polkadot/util"
 import { jsonEncrypt } from "@polkadot/util-crypto"
 import {
   addressFromMnemonic,
+  addressFromPublicKey,
   base64,
   encryptTaostatsAppImport,
   getAccountPlatformFromAddress,
+  getPublicKeyFromSecret,
+  isQuantumCurve,
   KeypairCurve,
 } from "@taostats-wallet/crypto"
 import {
@@ -32,6 +35,7 @@ import type {
   RequestAddAccountDerive,
   RequestAddAccountExternal,
   RequestAddAccountKeypair,
+  RequestAddAccountQuantumRecovery,
   RequestAddressLookup,
   RequestNextDerivationPath,
   ResponseAccountExport,
@@ -46,6 +50,7 @@ import { keyringStore } from "../keyring/store"
 import { getNextDerivationPathForMnemonicId } from "../keyring/utils"
 import { withPjsKeyringPair } from "../keyring/withPjsKeyringPair"
 import { sortAccounts } from "./helpers"
+import { getQuantumRecoveryMaster } from "./quantumRecoveryKey"
 import { AccountsCatalogData, emptyCatalog } from "./store.catalog"
 
 // existing values for the method field, prior to keyring migration
@@ -286,6 +291,52 @@ export default class AccountsHandler extends ExtensionHandler {
         const { mnemonic, derivationPath, curve } = lookup
         return addressFromMnemonic(mnemonic, derivationPath, curve)
       }
+      case "quantumRecovery": {
+        assert(isQuantumCurve(lookup.curve), "Not a quantum-resistant account type")
+        const master = await getQuantumRecoveryMaster(lookup.recovery, lookup.curve)
+        try {
+          return addressFromPublicKey(getPublicKeyFromSecret(master, lookup.curve), "ss58")
+        } finally {
+          master.fill(0)
+        }
+      }
+    }
+  }
+
+  /**
+   * A phrase without a passphrase imports like any recovery phrase, which the wallet keeps for
+   * backup. A seed, or a phrase with a passphrase, imports the account's key alone.
+   */
+  private async accountsAddQuantumRecovery({
+    name,
+    recovery,
+    curve,
+  }: RequestAddAccountQuantumRecovery): Promise<string> {
+    const password = await this.stores.password.getPassword()
+    assert(password, "Not logged in")
+    assert(isQuantumCurve(curve), "Not a quantum-resistant account type")
+
+    if (recovery.kind === "mnemonic" && !recovery.passphrase) {
+      const account = await keyringStore.addAccountDerive({
+        type: "new-mnemonic",
+        mnemonic: recovery.phrase,
+        mnemonicName: `${name} Recovery Phrase`,
+        confirmed: true,
+        curve,
+        derivationPath: "",
+        name,
+      })
+      this.captureAccountCreateEvent(account.address, account.type)
+      return account.address
+    }
+
+    const secretKey = await getQuantumRecoveryMaster(recovery, curve)
+    try {
+      const account = await keyringStore.addAccountKeypair({ name, curve, secretKey })
+      this.captureAccountCreateEvent(account.address, account.type)
+      return account.address
+    } finally {
+      secretKey.fill(0)
     }
   }
 
@@ -359,6 +410,8 @@ export default class AccountsHandler extends ExtensionHandler {
         return this.accountsAddDerive(request as RequestAddAccountDerive)
       case "pri(accounts.add.keypair)":
         return this.accountsAddKeypair(request as RequestAddAccountKeypair)
+      case "pri(accounts.add.quantumRecovery)":
+        return this.accountsAddQuantumRecovery(request as RequestAddAccountQuantumRecovery)
       case "pri(accounts.create.json)":
         return this.accountCreateJson(request as RequestAccountCreateFromJson)
       case "pri(accounts.external.setIsPortfolio)":

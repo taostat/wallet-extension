@@ -31,6 +31,7 @@ import {
   RequestAddAccountDerive,
   RequestAddAccountExternal,
   RequestAddAccountKeypair,
+  RequestAddAccountQuantumRecovery,
   RequestAddressLookup,
   RequestBalance,
   RequestMetadataId,
@@ -117,6 +118,7 @@ export default interface MessageTypes {
   accountAddExternal: (options: RequestAddAccountExternal) => Promise<string[]>
   accountAddDerive: (options: RequestAddAccountDerive) => Promise<string[]>
   accountAddKeypair: (options: RequestAddAccountKeypair) => Promise<string[]>
+  accountAddQuantumRecovery: (options: RequestAddAccountQuantumRecovery) => Promise<string>
   accountCreateFromJson: (unlockedPairs: KeyringPair$Json[]) => Promise<string[]>
   accountExternalSetIsPortfolio: (address: string, isPortfolio: boolean) => Promise<boolean>
   accountsSubscribe: (cb: (accounts: Account[]) => void) => UnsubscribeFn

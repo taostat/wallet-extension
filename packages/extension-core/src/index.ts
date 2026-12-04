@@ -20,6 +20,7 @@ export {
 } from "./domains/app/store.errors"
 
 export * from "./domains/accounts/helpers.catalog"
+export * from "./domains/accounts/quantumRecovery"
 export {
   isCurveCompatibleWithChain,
   isAccountCompatibleWithNetwork,

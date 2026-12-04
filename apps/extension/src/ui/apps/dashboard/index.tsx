@@ -19,6 +19,7 @@ import { AccountAddJsonPage } from "./routes/AccountAdd/AccountAddJsonPage"
 import { AccountAddLedgerDashboardWizard } from "./routes/AccountAdd/AccountAddLedgerWizard"
 import { AccountAddMnemonicDashboardWizard } from "./routes/AccountAdd/AccountAddMnemonicWizard"
 import { AccountAddQrDashboardWizard } from "./routes/AccountAdd/AccountAddQrWizard"
+import { AccountAddQuantumRecoveryPage } from "./routes/AccountAdd/AccountAddQuantumRecoveryPage"
 import { AccountAddSignetDashboardWizard } from "./routes/AccountAdd/AccountAddSignetWizard"
 import { AccountAddWatchedPage } from "./routes/AccountAdd/AccountAddWatchedPage"
 import { PhishingPage } from "./routes/PhishingPage"
@@ -38,6 +39,7 @@ const DashboardInner = () => {
             <Route index element={<AccountAddMenu />} />
             <Route path="derived" element={<AccountAddDerivedPage />} />
             <Route path="json" element={<AccountAddJsonPage />} />
+            <Route path="quantum-seed" element={<AccountAddQuantumRecoveryPage />} />
             <Route path="mnemonic/*" element={<AccountAddMnemonicDashboardWizard />} />
             <Route path="ledger/*" element={<AccountAddLedgerDashboardWizard />} />
             <Route path="qr/*" element={<AccountAddQrDashboardWizard />} />

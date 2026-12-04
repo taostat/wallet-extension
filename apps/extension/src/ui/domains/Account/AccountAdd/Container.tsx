@@ -65,6 +65,13 @@ function NewAccountMethodButtons() {
         to="/accounts/add/json"
       />
       <CtaButton
+        iconLeft={Atom01}
+        iconRight={ChevronRight}
+        title={t("Import Quantum-Resistant Seed")}
+        subtitle={t("From a hex seed or a TAOApp Wallet recovery export")}
+        to="/accounts/add/quantum-seed"
+      />
+      <CtaButton
         iconLeft={Eye}
         iconRight={ChevronRight}
         title={t("Import Read-only Wallet")}

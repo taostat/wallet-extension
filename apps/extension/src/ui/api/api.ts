@@ -93,6 +93,8 @@ export const api: MessageTypes = {
     messageService.sendMessage("pri(accounts.add.external)", options),
   accountAddDerive: (options) => messageService.sendMessage("pri(accounts.add.derive)", options),
   accountAddKeypair: (options) => messageService.sendMessage("pri(accounts.add.keypair)", options),
+  accountAddQuantumRecovery: (options) =>
+    messageService.sendMessage("pri(accounts.add.quantumRecovery)", options),
   accountCreateFromJson: (unlockedPairs) =>
     messageService.sendMessage("pri(accounts.create.json)", { unlockedPairs }),
   accountsSubscribe: (cb) => messageService.subscribe("pri(accounts.subscribe)", null, cb),

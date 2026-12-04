@@ -4,6 +4,7 @@ import type {
   ResponseAccountExport,
   ResponseAccountsExport,
 } from "@polkadot/extension-base/background/types"
+import type { QuantumCurve } from "@taostats-wallet/crypto"
 import { KeyringPair$Json } from "@polkadot/keyring/types"
 import { TokenId } from "@taostats-wallet/chaindata-provider"
 import { KeypairCurve } from "@taostats-wallet/crypto"
@@ -16,6 +17,7 @@ import {
 import { HexString } from "@taostats-wallet/util"
 
 import type { RequestAccountsCatalogAction, Trees } from "./helpers.catalog"
+import type { QuantumRecovery } from "./quantumRecovery"
 import { Address } from "../../types/base"
 
 export type { RequestAccountsCatalogAction } from "./helpers.catalog"
@@ -191,7 +193,22 @@ export type RequestAddressLookupByMnemonicId = {
   derivationPath: string
   curve: KeypairCurve
 }
-export type RequestAddressLookup = RequestAddressLookupByMnemonic | RequestAddressLookupByMnemonicId
+/** The address a quantum-resistant recovery (a seed, a phrase or a recovery export) gives */
+export type RequestAddressLookupByQuantumRecovery = {
+  type: "quantumRecovery"
+  recovery: QuantumRecovery
+  curve: QuantumCurve
+}
+export type RequestAddressLookup =
+  | RequestAddressLookupByMnemonic
+  | RequestAddressLookupByMnemonicId
+  | RequestAddressLookupByQuantumRecovery
+
+export type RequestAddAccountQuantumRecovery = {
+  name: string
+  recovery: QuantumRecovery
+  curve: QuantumCurve
+}
 
 export type RequestNextDerivationPath = {
   mnemonicId: string
@@ -211,6 +228,7 @@ export interface AccountsMessages {
   "pri(accounts.add.external)": [RequestAddAccountExternal, string[]]
   "pri(accounts.add.derive)": [RequestAddAccountDerive, string[]]
   "pri(accounts.add.keypair)": [RequestAddAccountKeypair, string[]]
+  "pri(accounts.add.quantumRecovery)": [RequestAddAccountQuantumRecovery, string]
   "pri(accounts.create.json)": [RequestAccountCreateFromJson, string[]] // TODO use add.keypair instead
   "pri(accounts.forget)": [RequestAccountForget, boolean]
   "pri(accounts.export)": [RequestAccountExport, ResponseAccountExport]
