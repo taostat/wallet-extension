@@ -3,8 +3,11 @@ import { DotNetwork, Network } from "@taostats-wallet/chaindata-provider"
 import {
   AccountPlatform,
   getAccountPlatformFromAddress,
+  getQuantumCurveScheme,
   isAddressEqual,
+  isRotatingQuantumCurve,
   KeypairCurve,
+  QuantumScheme,
 } from "@taostats-wallet/crypto"
 import {
   Account,
@@ -62,16 +65,46 @@ const getInjectedAccountType = (account: Account): InjectedAccount["type"] => {
   throw new Error("Unsupported account type")
 }
 
+/**
+ * What a dapp sees of a Bittensor quantum-resistant account, on top of the standard fields. In
+ * subtensor's terms: the signing scheme, and "standard" (fixed key) or "hashed" (rotating keys).
+ * See docs/bittensor-quantum-dapps.md.
+ */
+export type InjectedQuantumAccountInfo = {
+  signingScheme: QuantumScheme
+  accountMode: "standard" | "hashed"
+}
+
+/** An account as dapps see it: optional fields only appear on the accounts they describe */
+export type TaostatsInjectedAccount = InjectedAccount & Partial<InjectedQuantumAccountInfo>
+
+/**
+ * Quantum-resistant accounts keep `type: "sr25519"`, so no dapp drops them or meets a type it
+ * doesn't know, and add these fields so a dapp that supports them can tell them apart.
+ */
+const getInjectedQuantumAccountInfo = (account: Account): InjectedQuantumAccountInfo | null => {
+  if (!isAccountBittensorQuantum(account)) return null
+  const signingScheme = getQuantumCurveScheme(account.curve)
+  if (!signingScheme) return null
+  return {
+    signingScheme,
+    accountMode: isRotatingQuantumCurve(account.curve) ? "hashed" : "standard",
+  }
+}
+
 export const getPjsInjectedAccount = (
   account: Account,
   options = { includePortalOnlyInfo: false },
-): InjectedAccount | (InjectedAccount & { readonly: boolean; partOfPortfolio: boolean }) => {
+):
+  | TaostatsInjectedAccount
+  | (TaostatsInjectedAccount & { readonly: boolean; partOfPortfolio: boolean }) => {
   const genesisHash = getAccountGenesisHash(account)
   return {
     address: account.address,
     name: account.name,
     type: getInjectedAccountType(account),
     ...(genesisHash ? { genesisHash } : {}),
+    ...getInjectedQuantumAccountInfo(account),
     ...(options.includePortalOnlyInfo
       ? {
           readonly: account.type === "watch-only",

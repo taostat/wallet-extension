@@ -7,10 +7,12 @@ import { chaindataProvider } from "../../rpcs/chaindata"
 import { isRawPayload } from "../../util/isJsonPayload"
 import { isBittensorNetworkId } from "../bittensor/constants"
 
-export const MLDSA_MESSAGE_SIGNING_ERROR = "Quantum-resistant accounts cannot sign messages"
+// dapp developers read these: each says what the dapp can do (docs/bittensor-quantum-dapps.md)
+export const MLDSA_MESSAGE_SIGNING_ERROR =
+  "Quantum-resistant accounts cannot sign messages: Bittensor defines no message signing for them"
 export const MLDSA_NETWORK_ERROR = "Quantum-resistant accounts work on Bittensor only"
 export const MLDSA_SIGNED_TRANSACTION_ERROR =
-  "Quantum-resistant accounts need a dapp that accepts a signed transaction"
+  "Quantum-resistant accounts need a signed transaction: call signPayload with withSignedTransaction: true and broadcast the signedTransaction it returns"
 
 /**
  * The signer field of a quantum-resistant transaction holds a 5 KB proof, so a dapp can't rebuild

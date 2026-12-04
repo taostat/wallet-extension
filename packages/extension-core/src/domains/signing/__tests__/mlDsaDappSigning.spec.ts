@@ -90,7 +90,7 @@ describe("dapp signing with quantum-resistant accounts", () => {
   test("refuses to sign a message", async () => {
     await expectRefusedBeforePopup(
       new RequestBytesSign({ address: quantumResistant.address, data: "0x1234", type: "bytes" }),
-      "Quantum-resistant accounts cannot sign messages",
+      "Quantum-resistant accounts cannot sign messages: Bittensor defines no message signing",
     )
   })
 
@@ -106,7 +106,8 @@ describe("dapp signing with quantum-resistant accounts", () => {
   test("refuses a dapp that would assemble the transaction from a signature", async () => {
     await expectRefusedBeforePopup(
       new RequestExtrinsicSign({ ...payload, withSignedTransaction: false }),
-      "Quantum-resistant accounts need a dapp that accepts a signed transaction",
+      // the error tells the dapp's developer how to fix it
+      "call signPayload with withSignedTransaction: true and broadcast the signedTransaction",
     )
   })
 
@@ -116,7 +117,8 @@ describe("dapp signing with quantum-resistant accounts", () => {
         ...payload,
         withSignedTransaction: "true" as unknown as boolean,
       }),
-      "Quantum-resistant accounts need a dapp that accepts a signed transaction",
+      // the error tells the dapp's developer how to fix it
+      "call signPayload with withSignedTransaction: true and broadcast the signedTransaction",
     )
   })
 
