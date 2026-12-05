@@ -58,38 +58,36 @@ export const sortAccounts =
     return sorted
   }
 
+/**
+ * What a dapp sees of a Bittensor quantum-resistant account. `type` is its signing scheme, and
+ * `accountMode` is "standard" (fixed key) or "hashed" (rotating keys). These are subtensor's terms.
+ * See docs/bittensor-quantum-dapps.md.
+ */
+export type InjectedQuantumAccountInfo = {
+  type: QuantumScheme
+  accountMode: "standard" | "hashed"
+}
+
+/**
+ * An account as dapps see it. Quantum-resistant accounts carry their real type, which polkadot.js
+ * doesn't know, so dapps that only handle polkadot.js's types leave them out.
+ */
+export type TaostatsInjectedAccount =
+  | InjectedAccount
+  | (Omit<InjectedAccount, "type"> & InjectedQuantumAccountInfo)
+
+const getInjectedQuantumAccountInfo = (account: Account): InjectedQuantumAccountInfo | null => {
+  if (!isAccountBittensorQuantum(account)) return null
+  const type = getQuantumCurveScheme(account.curve)
+  if (!type) throw new Error("Unsupported account type")
+  return { type, accountMode: isRotatingQuantumCurve(account.curve) ? "hashed" : "standard" }
+}
+
 const getInjectedAccountType = (account: Account): InjectedAccount["type"] => {
   if (isAccountAddressEthereum(account)) return "ethereum"
   // some dapps pass only sr25519 as filter
   if (isAccountAddressSs58(account)) return "sr25519"
   throw new Error("Unsupported account type")
-}
-
-/**
- * What a dapp sees of a Bittensor quantum-resistant account, on top of the standard fields. In
- * subtensor's terms: the signing scheme, and "standard" (fixed key) or "hashed" (rotating keys).
- * See docs/bittensor-quantum-dapps.md.
- */
-export type InjectedQuantumAccountInfo = {
-  signingScheme: QuantumScheme
-  accountMode: "standard" | "hashed"
-}
-
-/** An account as dapps see it: optional fields only appear on the accounts they describe */
-export type TaostatsInjectedAccount = InjectedAccount & Partial<InjectedQuantumAccountInfo>
-
-/**
- * Quantum-resistant accounts keep `type: "sr25519"`, so no dapp drops them or meets a type it
- * doesn't know, and add these fields so a dapp that supports them can tell them apart.
- */
-const getInjectedQuantumAccountInfo = (account: Account): InjectedQuantumAccountInfo | null => {
-  if (!isAccountBittensorQuantum(account)) return null
-  const signingScheme = getQuantumCurveScheme(account.curve)
-  if (!signingScheme) return null
-  return {
-    signingScheme,
-    accountMode: isRotatingQuantumCurve(account.curve) ? "hashed" : "standard",
-  }
 }
 
 export const getPjsInjectedAccount = (
@@ -99,12 +97,10 @@ export const getPjsInjectedAccount = (
   | TaostatsInjectedAccount
   | (TaostatsInjectedAccount & { readonly: boolean; partOfPortfolio: boolean }) => {
   const genesisHash = getAccountGenesisHash(account)
-  return {
+  const injected = {
     address: account.address,
     name: account.name,
-    type: getInjectedAccountType(account),
     ...(genesisHash ? { genesisHash } : {}),
-    ...getInjectedQuantumAccountInfo(account),
     ...(options.includePortalOnlyInfo
       ? {
           readonly: account.type === "watch-only",
@@ -112,6 +108,10 @@ export const getPjsInjectedAccount = (
         }
       : {}),
   }
+
+  const quantum = getInjectedQuantumAccountInfo(account)
+  if (quantum) return { ...injected, ...quantum }
+  return { ...injected, type: getInjectedAccountType(account) }
 }
 
 export const filterAccountsByAddresses =

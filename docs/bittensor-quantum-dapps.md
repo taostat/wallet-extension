@@ -8,89 +8,126 @@ Decided 2026-12-04. Tracked in taostat/wallet-extension#19 (task 5, "dApp signer
 
 A quantum-resistant account's transaction doesn't fit the usual Polkadot signing model:
 
-- Its proof is 1.7 to 5.4 KB and goes in the extrinsic's **signer** field, as `MultiAddress::Raw`. The signature field holds a fixed placeholder: `MultiSignature::Ed25519` with 64 bytes of `0x4d`.
+- Its proof is 1.7 to 5.4 KB and goes in the extrinsic's **signer** field, as `MultiAddress::Raw`. The signature field holds subtensor's fixed carrier signature: `MultiSignature::Ed25519` with 64 bytes of `0x4d` (`CARRIER_SIGNATURE` in subtensor's `primitives/hashed`).
 - So a dApp can't take a signature from `signPayload` and build the transaction itself, as it does for sr25519 or ed25519. It needs the complete signed transaction from the wallet.
 - Bittensor defines no message signing for these accounts, so `signRaw` and wallet sign-in can't work.
 
-Until now dApps saw these accounts as ordinary `sr25519` accounts and found out only when signing was refused. A dApp couldn't hide message signing, explain why, or prepare the right transaction ahead of time.
+A dApp therefore has to know which accounts are quantum-resistant, and has to handle them differently.
 
 ## Decision
 
-**Every account is listed the way dApps already expect. Quantum-resistant accounts also carry two optional fields that say what they are.**
+**Quantum-resistant accounts are listed with their real type. Every other account is unchanged.**
 
 ```js
 // injected.accounts.get() and injected.accounts.subscribe()
-{ address: "5Cys…", name: "Main", type: "sr25519" }      // ordinary account: unchanged
-{ address: "5Fuw…", name: "Vault", type: "sr25519",       // quantum-resistant account
-  signingScheme: "mldsa65",                               // "mldsa65" | "falcon512" | "falcon1024"
-  accountMode: "standard" }                               // "standard" | "hashed"
+{ address: "5Cys…", name: "Main", type: "sr25519" }     // ordinary account: unchanged
+{ address: "5Fuw…", name: "Vault", type: "mldsa65",     // quantum-resistant account
+  accountMode: "standard" }                              // "standard" | "hashed"
 ```
 
-- `type` stays `sr25519` for quantum-resistant accounts, as before.
-- `signingScheme` and `accountMode` appear on quantum-resistant accounts only. Every other account looks exactly as it did.
-- The values are subtensor's own terms, the same ones `bittensor-core` and btcli use (`--crypto-type ms|falcon512|falcon1024`, `--type standard|hashed`). `hashed` is subtensor's name for an account with rotating keys.
-- Signing is unchanged:
+- `type` is the signing scheme: `"mldsa65"`, `"falcon512"` or `"falcon1024"`.
+- `accountMode` appears on quantum-resistant accounts only: `"standard"` (fixed key) or `"hashed"` (rotating keys).
+- The values are subtensor's own terms, the same ones `bittensor-core` and btcli use (`--crypto-type ms|falcon512|falcon1024`, `--type standard|hashed`).
+- Signing:
   - `signPayload` needs `withSignedTransaction: true` and returns the complete `signedTransaction`.
   - Anything else is refused before a popup opens, with an error that says what the dApp must do.
   - `signRaw` is always refused.
 
 ### Why
 
-The wallet is used by many dApps we don't control, not only Taostats sites. The goal was that nothing changes for any dApp that doesn't care about these accounts, and that supporting them is a small, additive change for one that does.
+Supporting these accounts takes work in almost every dApp, whatever the wallet reports. polkadot.js dApps, the large majority, must ask for the signed transaction and track its hash themselves. dApps with a sign-in step must offer another way in. Few dApps would work unchanged.
 
-- **No dApp breaks.** Ordinary accounts are untouched. Quantum-resistant accounts keep the type every dApp library already accepts. No dApp meets an unknown account type, which some could filter out or fail on, taking ordinary accounts down with them.
-- **Some dApps work with no change.** dApps built on polkadot-api already send `withSignedTransaction: true` and broadcast what comes back, so quantum-resistant accounts can sign there today.
-- **Other dApps fail clearly.** polkadot.js dApps that don't opt in get an error naming the fix. Nothing is broadcast that can't succeed.
-- **Opting in is additive.** A dApp that wants full support reads two optional fields. It doesn't need different code for ordinary accounts.
+So the account should say what it is, and dApps that integrate should branch on it:
+
+- **`type` tells the truth.** No dApp is told an account has an sr25519 key when it doesn't.
+- **Ordinary accounts are untouched.** They look exactly as before to every dApp.
+- **dApps that haven't integrated leave quantum-resistant accounts out**, rather than showing an account that can't do what the dApp expects (see below).
+- **Integrating is one branch on `type`.**
+
+### What dApps that haven't integrated do with these accounts
+
+The common dApp libraries only handle four account types: `sr25519`, `ed25519`, `ecdsa` and `ethereum`.
+
+- **polkadot-api:** `connectInjectedExtension` (`@polkadot-api/pjs-signer`) drops accounts of any other type.
+- **polkadot.js keyring:** `keyring.addFromAddress` throws `TYPE_ADDRESS[type] is not a function`. `@polkadot/ui-keyring` (polkadot.js Apps and dApps like it) catches this per account, logs `Keyring: Unable to inject …` and skips the account.
+- **`@polkadot/extension-dapp`:** `web3Accounts()` passes the type through. With `accountType: ["sr25519"]`, it leaves these accounts out.
+- **dApps that read `accounts.get()` themselves** show the account. Signing then fails with one of the wallet's errors (below), so nothing is broadcast.
+
+The one risk to ordinary accounts: a dApp that passes every injected account to `keyring.addFromAddress` without catching errors would fail at the first quantum-resistant account, and could lose its whole account list. ui-keyring doesn't do this. A dApp with its own loading code should catch the error, or check `type` first.
 
 ### Options considered
 
-1. **Put the scheme in `type`** (for example `type: "mldsa65"`). `type` is the one extra field that `@polkadot/extension-dapp`'s `web3Accounts()` keeps, so every dApp would see the marker without a lookup. Rejected: dApps that filter by type or build a keypair from it would hide these accounts, or fail on an unknown type. That risks breaking dApps the wallet works with today.
-2. **Keep `sr25519` with no marker.** No dApp changes, but a dApp can only learn what an account is by being refused. Rejected: dApps can't hide message signing or sign-in, explain why, or track the right transaction hash.
-3. **Keep `sr25519` and add optional fields.** Chosen.
+1. **List them as `sr25519` and add `signingScheme`/`accountMode` fields.** Built first, then reversed the same day. It got quantum-resistant accounts past the libraries above, so polkadot-api dApps could sign with them unchanged. But most dApps need changes anyway, and `type: "sr25519"` is false: these accounts have no sr25519 key. Keeping a misleading type for the few dApps that would work unchanged wasn't worth it.
+2. **List them as `sr25519` with no marker.** Rejected: a dApp could only learn what an account is by being refused.
+3. **List them with their real type.** Chosen.
+4. **Real type only for dApps that opt in** (sr25519 for the rest). Rejected: more wallet code, and it keeps the misleading type for most dApps.
 
 Also decided:
 
-- **No `signatureFormat` or other new field in the signing result.** The account fields already tell the dApp what it's dealing with, and the dApp must broadcast `signedTransaction` whatever the result says. A format name would be our own invention, with nothing upstream to match.
-- **The fields aren't gated by a setting.** They describe the account and reveal nothing secret. The address already identifies the account on chain.
-
-### Trade-off accepted
-
-`@polkadot/extension-dapp`'s `web3Accounts()` rebuilds each account and keeps only `address`, `type`, `name`, `genesisHash` and `source`. dApps that use it (including Taostats' auth-gateway, taostats-web and delegates-app) have to read the fields with one extra lookup; see below.
+- **No `signatureFormat` or other new field in the signing result.** `signature` is the carrier signature, exactly what's in the transaction's signature field, so libraries that read it get a well-formed value. The proof is in the signer field of `signedTransaction`. `type` already tells the dApp what it's dealing with. A format name would be our own invention, with nothing upstream to match.
+- **Not gated by a setting.** The type reveals nothing secret. The address already identifies the account on chain.
 
 ## Supporting quantum-resistant accounts in a dApp
 
-### 1. Detect them
+### 1. List them
 
-If you call the extension directly:
+Read the accounts from the extension yourself. Library helpers that only accept polkadot.js's four types leave these accounts out.
 
 ```js
+const QUANTUM_RESISTANT_TYPES = ["mldsa65", "falcon512", "falcon1024"]
+const isQuantumResistant = (account) => QUANTUM_RESISTANT_TYPES.includes(account.type)
+
 const injected = await window.injectedWeb3[source].enable("My dApp")
 const accounts = await injected.accounts.get()
-const isQuantumResistant = (account) => account.signingScheme !== undefined
 ```
 
-If you use `@polkadot/extension-dapp`, `web3Accounts()` drops the fields. Look them up from the extension the account came from:
+- **`@polkadot/extension-dapp`:** `web3Accounts()` keeps `type`, so `isQuantumResistant(account)` works on its result. Don't pass an `accountType` filter that leaves these types out. `accountMode` is dropped; read it from `injected.accounts.get()` if you need it.
+- **polkadot.js keyring:** don't pass these accounts to `keyring.addFromAddress`. It doesn't know their type.
+- **polkadot-api:** use `getTxCreatorFromPjs` (`@polkadot-api/pjs-signer`) directly instead of `connectInjectedExtension`, which drops these accounts. See below.
+
+### 2. Sign and track transactions
+
+Ask for the signed transaction, broadcast it as returned, and follow it by the hash of those bytes.
+
+**polkadot.js.** Don't use `signAndSend`: it broadcasts the returned transaction, but follows a different hash (that of the transaction it would have built itself), so it never sees the transaction's events.
 
 ```js
-const injected = await web3FromSource(account.meta.source)
-const full = await injected.accounts.get()
-const signingScheme = full.find((a) => a.address === account.address)?.signingScheme
-```
+import { blake2AsHex } from "@polkadot/util-crypto"
 
-### 2. Sign transactions
+// keep the wallet's signed transaction: what signAsync returns isn't it in every polkadot.js version
+let bytes
+const signer = {
+  signPayload: async (payload) => {
+    const result = await injected.signer.signPayload(payload)
+    bytes = result.signedTransaction
+    return result
+  },
+}
 
-Ask for the signed transaction and broadcast it as returned:
+const tx = api.tx.subtensorModule.addStake(hotkey, netuid, amount)
+await tx.signAsync(account.address, { signer, withSignedTransaction: true })
+const hash = blake2AsHex(bytes, 256) // the hash to look for in blocks
 
-```js
-const { signedTransaction } = await injected.signer.signPayload({
-  ...payload,
-  withSignedTransaction: true,
+await api.rpc.author.submitAndWatchExtrinsic(bytes, (status) => {
+  // when status is InBlock or Finalized, find the extrinsic with `hash` in that block and read
+  // its events (ExtrinsicSuccess / ExtrinsicFailed)
 })
 ```
 
-- **polkadot-api** (`getPolkadotSignerFromPjs`) does this already.
-- **polkadot.js:** pass `withSignedTransaction: true` in the options of `signAndSend`/`signAsync`. polkadot.js then broadcasts the returned transaction. But it still looks for the transaction in blocks under the hash of the transaction it would have built itself, so it never sees its events. For a quantum-resistant account, take the hash of the extrinsic you broadcast (blake2-256 of its bytes) and follow that one.
+**polkadot-api.** It already asks for the signed transaction, broadcasts it and follows it by its own hash. Only the account list needs changing:
+
+```js
+import { getTxCreatorFromPjs } from "@polkadot-api/pjs-signer"
+
+const signer = getTxCreatorFromPjs(
+  account.address,
+  injected.signer.signPayload,
+  injected.signer.signRaw,
+)
+```
+
+Don't pass the account's `type` to `getTxCreatorFromPjs`: it uses the type only to estimate fees with a dummy signature, and doesn't know these types.
+
 - Sending `withSignedTransaction: true` for every account is harmless: ordinary accounts return a signed transaction too.
 - Quantum-resistant accounts work on Bittensor mainnet and testnet only. Other networks are refused.
 
@@ -120,6 +157,6 @@ When `accountMode` is `"hashed"`, the account signs with a new key after every t
 
 ## Where it lives in the code
 
-- Account fields: `getPjsInjectedAccount` in `packages/extension-core/src/domains/accounts/helpers.ts`
+- Account type and mode: `getPjsInjectedAccount` in `packages/extension-core/src/domains/accounts/helpers.ts`
 - Refusals before a popup: `packages/extension-core/src/domains/signing/requests.ts`
 - Signing after approval: `signingApproveMlDsa` in `packages/extension-core/src/domains/signing/handler.ts`

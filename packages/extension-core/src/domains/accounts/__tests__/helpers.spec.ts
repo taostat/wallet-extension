@@ -29,10 +29,10 @@ describe("quantum-resistant accounts", () => {
     expect(isAccountCompatibleWithNetwork(dotNetwork("polkadot"), quantumResistant)).toBe(false)
   })
 
-  test("are exposed to dapps as sr25519, the type dapp libraries accept", () => {
+  test("are shared with the dapps they are connected to", () => {
     expect(
       getPublicAccounts([quantumResistant], filterAccountsByAddresses([quantumResistant.address])),
-    ).toEqual([expect.objectContaining({ address: quantumResistant.address, type: "sr25519" })])
+    ).toEqual([expect.objectContaining({ address: quantumResistant.address, type: "mldsa65" })])
   })
 
   test.each([
@@ -42,15 +42,14 @@ describe("quantum-resistant accounts", () => {
     ["bittensor-falcon512-rotating", "falcon512", "hashed"],
     ["bittensor-falcon1024", "falcon1024", "standard"],
     ["bittensor-falcon1024-rotating", "falcon1024", "hashed"],
-  ] as const)("tell dapps a %s account's signing scheme and mode", (curve, signingScheme, mode) => {
+  ] as const)("tell dapps a %s account's real type and mode", (curve, type, accountMode) => {
     const account = { ...quantumResistant, curve } as Account
 
-    expect(getPjsInjectedAccount(account)).toEqual({
+    expect(getPjsInjectedAccount(account)).toStrictEqual({
       address: account.address,
       name: account.name,
-      type: "sr25519",
-      signingScheme,
-      accountMode: mode,
+      type,
+      accountMode,
     })
   })
 
@@ -58,8 +57,7 @@ describe("quantum-resistant accounts", () => {
     expect(getPjsInjectedAccount(quantumResistant, { includePortalOnlyInfo: true })).toEqual({
       address: quantumResistant.address,
       name: quantumResistant.name,
-      type: "sr25519",
-      signingScheme: "mldsa65",
+      type: "mldsa65",
       accountMode: "standard",
       readonly: false,
       partOfPortfolio: false,
@@ -86,7 +84,7 @@ describe("ordinary accounts", () => {
   ]
 
   test.each(ordinary)("look exactly as before to dapps ($name)", (account) => {
-    // no quantum-resistant fields, not even as undefined keys
+    // no accountMode, not even as an undefined key
     expect(getPjsInjectedAccount(account)).toStrictEqual({
       address: account.address,
       name: account.name,
