@@ -31,6 +31,16 @@ if [ "$(git -C "$WORK_DIR" rev-parse HEAD)" != "$SUBTENSOR_COMMIT" ]; then
   exit 1
 fi
 
+# Bittensor accepts Falcon signatures in fn-dsa 0.3.0's format only (0.4 is incompatible). The build
+# is --locked to subtensor's Cargo.lock, so check what that lock holds before trusting it.
+# src/__tests__/accountKey.spec.ts checks the built module signs exactly as 0.3.0 does.
+FN_DSA_VERSIONS="$(grep -A1 '^name = "fn-dsa' "$WORK_DIR/Cargo.lock" | grep '^version' | sort -u)"
+if [ "$FN_DSA_VERSIONS" != 'version = "0.3.0"' ]; then
+  echo "subtensor $SUBTENSOR_TAG's Cargo.lock has fn-dsa other than 0.3.0:" >&2
+  echo "$FN_DSA_VERSIONS" >&2
+  exit 1
+fi
+
 CRATE_DIR="$WORK_DIR/sdk/bittensor-core-wasm"
 git -C "$WORK_DIR" checkout -- sdk/bittensor-core-wasm
 rm -rf "$CRATE_DIR/src"

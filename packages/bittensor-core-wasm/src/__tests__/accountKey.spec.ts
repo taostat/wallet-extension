@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import { readFileSync } from "node:fs"
 import path from "node:path"
 
@@ -86,6 +87,70 @@ describe("Falcon accounts", () => {
       key.free()
     }
   })
+})
+
+describe("signatures the chain accepts", () => {
+  // Bittensor accepts Falcon signatures in fn-dsa 0.3.0's format only: the 0.4 series is an
+  // incompatible pre-standard format. These proofs were made by subtensor v497's own code, natively
+  // with fn-dsa 0.3.0 (`Keypair::sign_mldsa_with_randomness`), and the chain's verifier
+  // (`subtensor_hashed::falcon::SignerAddress::verify`) accepted each Falcon proof for PAYLOAD and
+  // rejected it for any other payload. Signing is deterministic given the randomness, so a module
+  // built against any other Falcon (or ML-DSA) code makes different bytes.
+  const PAYLOAD = new Uint8Array(300).fill(1)
+  const RANDOMNESS = new Uint8Array(32).fill(9)
+  const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex")
+
+  it.each([
+    [
+      AccountType.Falcon512,
+      0n,
+      1669,
+      "4abec4292403525d95c8cadd791ea9326ada098e7ccc0d6936b55cd391b39110",
+    ],
+    [
+      AccountType.Falcon512Rotating,
+      3n,
+      1669,
+      "dea78411d727b2f778001f8911e00bcea4cfd4f1046d6d96bd1c7dc3451aeb4d",
+    ],
+    [
+      AccountType.Falcon1024,
+      0n,
+      3179,
+      "a13c1ad45b0f42ea2b195d5ea5936b8386b21b6de4edfb8337aafac66c6b360e",
+    ],
+    [
+      AccountType.Falcon1024Rotating,
+      3n,
+      3179,
+      "8f7af6e905bf3a2b20626dbaac2309e9990b2f865d500ba055a13291c5678456",
+    ],
+    [
+      AccountType.MlDsa65,
+      0n,
+      5367,
+      "d228686bc7745a9edf54a100621364a64e583204402d945bfbbef6647612aa35",
+    ],
+    [
+      AccountType.MlDsa65Rotating,
+      3n,
+      5367,
+      "c1f56f95928263f56a34b85eaddb0590730f39b5483de15768884764a0faf007",
+    ],
+  ] as const)(
+    "type %s at generation %s signs exactly as subtensor does",
+    (type, generation, length, digest) => {
+      const key = AccountKey.fromMnemonic(PHRASE, type)
+      const active = generation ? key.atGeneration(generation) : key
+      const proof = active.signTransactionWithRandomness(PAYLOAD, RANDOMNESS)
+
+      expect(proof.length).toBe(length)
+      expect(sha256(proof)).toBe(digest)
+
+      if (active !== key) active.free()
+      key.free()
+    },
+  )
 })
 
 describe("generateMnemonic", () => {
