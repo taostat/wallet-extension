@@ -2,7 +2,12 @@ import { useQuery } from "@tanstack/react-query"
 // The SDK-free entrypoint: this module is in the side panel's and dashboard's first load, so it
 // must not pull in the swap SDK or viem (they load with the sell modal's content only).
 import { fetchCrossChainConfig } from "@taostats-wallet/cross-chain/config"
-import { Account, isAccountAddressSs58, isAccountOfType } from "extension-core"
+import {
+  Account,
+  isAccountAddressSs58,
+  isAccountBittensorQuantum,
+  isAccountOfType,
+} from "extension-core"
 import { log, TAOSTATS_API_URL } from "extension-shared"
 
 /**
@@ -44,6 +49,11 @@ export const useIsCrossChainSellEnabled = () => {
 /**
  * Whether `account` can sell: a local keypair with an SS58 address, the accounts
  * `useCrossChainSigner` makes a signer for (no Ledger, Vault, Signet or watched account).
+ *
+ * Not quantum-resistant accounts, for now: a sell signs first and then submits the signature, and
+ * their transaction can't be rebuilt from a signature (their proof is in the signer field).
  */
 export const canAccountSellCrossChain = (account: Account | null | undefined): account is Account =>
-  isAccountOfType(account, "keypair") && isAccountAddressSs58(account)
+  isAccountOfType(account, "keypair") &&
+  isAccountAddressSs58(account) &&
+  !isAccountBittensorQuantum(account)
