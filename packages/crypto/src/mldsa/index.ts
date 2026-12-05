@@ -10,8 +10,8 @@ import { blake2b } from "@noble/hashes/blake2.js"
 import {
   AccountKey,
   AccountType,
-  BITTENSOR_CORE_NOT_LOADED_ERROR,
-  isBittensorCoreLoaded,
+  isBittensorCoreTrap,
+  withBittensorCore,
 } from "@taostats-wallet/bittensor-core-wasm"
 
 import type { Keypair } from "../types"
@@ -70,14 +70,20 @@ const withMlDsaKey = <T>(
 ): T => {
   if (master.length !== MLDSA_MASTER_LENGTH)
     throw new Error(`A quantum-resistant master seed is ${MLDSA_MASTER_LENGTH} bytes`)
-  if (!isBittensorCoreLoaded()) throw new Error(BITTENSOR_CORE_NOT_LOADED_ERROR)
 
-  const key = AccountKey.fromSeed(master, ACCOUNT_TYPES[profile])
-  try {
-    return use(key)
-  } finally {
+  return withBittensorCore(() => {
+    const key = AccountKey.fromSeed(master, ACCOUNT_TYPES[profile])
+    let result: T
+    try {
+      result = use(key)
+    } catch (err) {
+      // after a trap the module's memory is wiped, the key with it: freeing would trap again
+      if (!isBittensorCoreTrap(err)) key.free()
+      throw err
+    }
     key.free()
-  }
+    return result
+  })
 }
 
 const ACCOUNT_DOMAINS = {
