@@ -398,6 +398,8 @@ type BittensorCallArgs = {
   serverFeeForShieldRao?: bigint
   action: StakeAction
   genesisHash: `0x${string}`
+  /** sent with on-chain MEV Shield: add the fee of the carrier transaction holding it */
+  withMevShieldCarrier?: boolean
 }
 
 /** One query_info on a locally fake-signed extrinsic. Does not read nonce or block hashes. */
@@ -412,6 +414,7 @@ export const getBittensorInclusionFee = ({
   serverFeeForShieldRao,
   action,
   genesisHash,
+  withMevShieldCarrier,
 }: BittensorCallArgs) => {
   const isRootSubnet = netuid === ROOT_NETUID
   const callConfig = getSubtensorCallConfig(action, isRootSubnet, {
@@ -428,7 +431,9 @@ export const getBittensorInclusionFee = ({
     callConfig,
   })
 
-  return sapi.getInclusionFee(call.pallet, call.method, call.args, address, genesisHash)
+  return withMevShieldCarrier
+    ? sapi.getMevShieldInclusionFee(call.pallet, call.method, call.args, address, genesisHash)
+    : sapi.getInclusionFee(call.pallet, call.method, call.args, address, genesisHash)
 }
 
 export type PriceImpactLevel = "normal" | "high" | "very-high"

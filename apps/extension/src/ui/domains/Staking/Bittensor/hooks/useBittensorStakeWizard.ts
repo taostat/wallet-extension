@@ -213,6 +213,7 @@ const useBittensorStakeWizardProvider = () => {
     networkId: nativeToken?.networkId,
     stakeDirection,
     forTaostatsShield: !isMevShieldDisabled && mevShieldOption === "taostats",
+    forOnChainShield: !isMevShieldDisabled && mevShieldOption === "on-chain",
     estimateFee,
   })
 

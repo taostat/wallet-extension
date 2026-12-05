@@ -5,6 +5,11 @@ import { SignerPayloadJSON } from "@substrate/txwrapper-core"
 import { DotNetwork } from "@taostats-wallet/chaindata-provider"
 import { blake2b256, encryptKemAeadV1, encryptKemAeadV2 } from "@taostats-wallet/crypto"
 import { isAccountBittensorQuantum } from "@taostats-wallet/keyring"
+import {
+  assertMevShieldCiphertextLength,
+  MEV_SHIELD_CIPHERTEXT_OVERHEAD_V1,
+  MEV_SHIELD_CIPHERTEXT_OVERHEAD_V2,
+} from "@taostats-wallet/sapi"
 import { Binary, FixedSizeBinary, mergeUint8, parseMetadataRpc } from "@taostats-wallet/scale"
 import { log, TAOSTATS_API_URL } from "extension-shared"
 
@@ -270,6 +275,8 @@ export class SubHandler extends ExtensionHandler {
       } else {
         ciphertextBytes = await encryptKemAeadV2(nextKeyBinary.asBytes(), innerBytes)
       }
+      // before the carrier is signed: nothing is broadcast yet
+      assertMevShieldCiphertextLength(ciphertextBytes.length)
 
       const { codec, location } = builder.buildCall("MevShield", "submit_encrypted")
       const args =
@@ -366,6 +373,14 @@ export class SubHandler extends ExtensionHandler {
         signedInnerHash = innerTx.hash
         signedInnerTxHexToSubmit = innerTx.signedTransaction
       }
+
+      // Taostats encrypts it into the same carrier: refuse here what the chain would refuse there
+      assertMevShieldCiphertextLength(
+        hexToU8a(signedInnerTxHexToSubmit).length +
+          (mevShieldMode === "v1"
+            ? MEV_SHIELD_CIPHERTEXT_OVERHEAD_V1
+            : MEV_SHIELD_CIPHERTEXT_OVERHEAD_V2),
+      )
 
       // Register the pending transaction before the shield API responds.
       // The in-progress screen opens on this inner hash, without an explorer link.

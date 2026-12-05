@@ -25,7 +25,11 @@ const queryPartialFee = async (chain: Chain, bytes: Uint8Array) => {
   return result.partial_fee
 }
 
-export const getFeeEstimate = async (
+/**
+ * A fake-signed extrinsic as large as the one `payload`'s account would sign, without its length
+ * prefix. `extrinsic` is set for classical accounts, for the fallback fee query.
+ */
+export const getFeeEstimateTx = async (
   chain: Chain,
   payload: SignerPayloadJSON,
   chainInfo: ChainInfo,
@@ -42,7 +46,7 @@ export const getFeeEstimate = async (
       getExtrinsicExtraAndCall(registry, payload),
     )
     const lengthPrefixSize = compact.enc(compact.dec(signedTx)).length
-    return queryPartialFee(chain, signedTx.subarray(lengthPrefixSize))
+    return { bytes: signedTx.subarray(lengthPrefixSize), extrinsic: undefined }
   }
 
   const extrinsic = registry.createType("Extrinsic", payload)
@@ -59,8 +63,19 @@ export const getFeeEstimate = async (
     } as IRuntimeVersionBase,
   } as SignatureOptions)
 
+  return { bytes: extrinsic.toU8a(true), extrinsic }
+}
+
+export const getFeeEstimate = async (
+  chain: Chain,
+  payload: SignerPayloadJSON,
+  chainInfo: ChainInfo,
+) => {
+  const { bytes, extrinsic } = await getFeeEstimateTx(chain, payload, chainInfo)
+  if (!extrinsic) return queryPartialFee(chain, bytes)
+
   try {
-    return await queryPartialFee(chain, extrinsic.toU8a(true))
+    return await queryPartialFee(chain, bytes)
   } catch (err) {
     log.error("Failed to get fee estimate using getRuntimeCallValue", { err })
   }

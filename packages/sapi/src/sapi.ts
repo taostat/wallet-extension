@@ -8,7 +8,7 @@ import { getConstantValue } from "./helpers/getConstantValue"
 import { getDecodedCall, getDecodedCallFromPayload } from "./helpers/getDecodedCall"
 import { getDryRunCall } from "./helpers/getDryRunCall"
 import { getFeeEstimate } from "./helpers/getFeeEstimate"
-import { getInclusionFee } from "./helpers/getInclusionFee"
+import { getInclusionFee, getMevShieldInclusionFee } from "./helpers/getInclusionFee"
 import { getRuntimeCallResult } from "./helpers/getRuntimeCallResult"
 import { getSapiConnector } from "./helpers/getSapiConnector"
 import { getSignerPayloadJSON } from "./helpers/getSignerPayloadJSON"
@@ -89,6 +89,15 @@ export const getScaleApi = (
       address: string,
       genesisHash: `0x${string}`,
     ) => getInclusionFee(chain, chainInfo, pallet, method, args, address, genesisHash),
+
+    /** The call's fee plus its MEV Shield carrier's; throws if the call is too large to shield */
+    getMevShieldInclusionFee: (
+      pallet: string,
+      method: string,
+      args: unknown,
+      address: string,
+      genesisHash: `0x${string}`,
+    ) => getMevShieldInclusionFee(chain, chainInfo, pallet, method, args, address, genesisHash),
 
     getRuntimeCallValue: <T>(apiName: string, method: string, args: unknown[]) =>
       getRuntimeCallResult<T>(chain, apiName, method, args),

@@ -19,6 +19,8 @@ type UseBittensorInclusionFeeProps = {
   networkId: DotNetworkId | undefined
   direction: StakeDirection
   forTaostatsShield?: boolean
+  /** On-chain MEV Shield: the account also signs and pays for the carrier transaction */
+  forOnChainShield?: boolean
   hasTaostatsFee?: boolean
   enabled?: boolean
 }
@@ -31,6 +33,7 @@ export const useBittensorInclusionFee = ({
   networkId,
   direction,
   forTaostatsShield,
+  forOnChainShield,
   hasTaostatsFee,
   enabled = true,
 }: UseBittensorInclusionFeeProps) => {
@@ -47,6 +50,7 @@ export const useBittensorInclusionFee = ({
       direction,
       isRoot,
       !!forTaostatsShield,
+      !!forOnChainShield,
       !!hasTaostatsFee,
     ],
     retry: false,
@@ -66,6 +70,7 @@ export const useBittensorInclusionFee = ({
         taostatsFee: hasTaostatsFee ? 1n : 0n,
         serverFeeForShieldRao: forTaostatsShield ? MEVSHIELD_SERVER_FEE_RAO : undefined,
         genesisHash,
+        withMevShieldCarrier: !!forOnChainShield,
         action: direction === "taoToAlpha" ? "stake" : "unstake",
       })
     },

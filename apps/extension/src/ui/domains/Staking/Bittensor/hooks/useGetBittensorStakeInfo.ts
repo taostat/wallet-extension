@@ -16,6 +16,8 @@ type GetStakeInfo = {
   stakeDirection: StakeDirection
   /** When true, payload includes MevShield server fee transfer (Taostats Shield). */
   forTaostatsShield?: boolean
+  /** When true, the fee includes the on-chain MEV Shield carrier transaction. */
+  forOnChainShield?: boolean
   /** When false, skip the fee RPC. The entry form never prices a fee. */
   estimateFee?: boolean
 }
@@ -29,6 +31,7 @@ export const useGetBittensorStakeInfo = ({
   networkId,
   stakeDirection,
   forTaostatsShield,
+  forOnChainShield,
   estimateFee = false,
 }: GetStakeInfo) => {
   const direction = stakeDirection === "stake" ? "taoToAlpha" : "alphaToTao"
@@ -77,6 +80,7 @@ export const useGetBittensorStakeInfo = ({
     networkId,
     direction,
     forTaostatsShield,
+    forOnChainShield,
     hasTaostatsFee: (taostatsFee ?? 0n) > 0n,
     enabled: estimateFee,
   })

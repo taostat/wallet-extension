@@ -3,6 +3,7 @@ import type { HexString } from "@polkadot/util/types"
 import type { SignerPayloadJSON } from "@substrate/txwrapper-core"
 import { Keyring } from "@polkadot/keyring"
 import { blake2AsU8a, cryptoWaitReady, signatureVerify } from "@polkadot/util-crypto"
+import { MEV_SHIELD_MAX_CIPHERTEXT_LENGTH, MEV_SHIELD_TOO_LARGE_ERROR } from "@taostats-wallet/sapi"
 import { Err, Ok } from "ts-results"
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -19,6 +20,7 @@ import {
   events,
   EVENTS_KEY,
   GENESIS_HASH,
+  metadataHex,
 } from "../../../../tests/bittensor"
 import { chainConnector } from "../../../rpcs/chain-connector"
 import { chaindataProvider } from "../../../rpcs/chaindata"
@@ -521,5 +523,37 @@ describe("pri(substrate.rpc.submit), unchanged", () => {
     const { hash } = await call("pri(substrate.rpc.submit)", { payload: payload() })
     await vi.advanceTimersByTimeAsync(90_000)
     await waitFor(() => history.get(hash)?.status === "unknown")
+  })
+})
+
+describe("pri(substrate.rpc.submit.withTaostatsShield)", () => {
+  const withRemark = (bytes: number): SignerPayloadJSON => ({
+    ...payload(),
+    method: tx.system.remark(`0x${"00".repeat(bytes)}`).toHex(),
+  })
+  const shield = (p: SignerPayloadJSON) =>
+    call("pri(substrate.rpc.submit.withTaostatsShield)", { payload: p, txInfo: TX_INFO })
+
+  beforeEach(() => {
+    ;(getTypeRegistry as Mock).mockResolvedValue({ registry, metadataRpc: metadataHex })
+  })
+
+  it("registers the transaction when it fits in the MEV Shield carrier", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")))
+    const { hash } = await shield(withRemark(100))
+    expect(history.has(hash)).toBe(true)
+    vi.unstubAllGlobals()
+  })
+
+  it("refuses a transaction too large for the carrier, before registering or sending it", async () => {
+    const fetch = vi.fn()
+    vi.stubGlobal("fetch", fetch)
+    await expect(shield(withRemark(MEV_SHIELD_MAX_CIPHERTEXT_LENGTH))).rejects.toThrow(
+      MEV_SHIELD_TOO_LARGE_ERROR,
+    )
+    expect(history.size).toBe(0)
+    await flush()
+    expect(fetch).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
   })
 })
