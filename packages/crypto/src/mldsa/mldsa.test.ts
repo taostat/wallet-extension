@@ -30,7 +30,7 @@ import {
   verifyMlDsaTransaction,
 } from "./__tests__/verifyMlDsaTransaction"
 
-// Vectors from Bittensor's reference implementation (subtensor v498):
+// Vectors from Bittensor's reference implementation (subtensor v497, which the WASM module is built from):
 // sdk/bittensor-core/src/keys/mldsa.rs and docs/design/ml-dsa-accounts-spec.md
 const REFERENCE_MASTER = new Uint8Array(32).fill(7)
 const ABANDON_ART = [...Array(23).fill("abandon"), "art"].join(" ")
@@ -279,7 +279,7 @@ describe.each([
 })
 
 describe("receiving addresses", () => {
-  // subtensor v498 sdk/bittensor-core/src/keys/receiving.rs, fixed_vector_matches_independent_blake2b_and_base64_implementation
+  // subtensor v497 sdk/bittensor-core/src/keys/receiving.rs, fixed_vector_matches_independent_blake2b_and_base64_implementation
   const HASHED_ADDRESS = "tao_AQEHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHB2_GKIFP7N0l"
 
   it("decodes a hashed account's address to its descriptor and account", () => {
