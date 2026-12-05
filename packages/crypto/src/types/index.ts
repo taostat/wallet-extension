@@ -1,9 +1,5 @@
 /*
-Algorithm	Curve	    | "bittensor-falcon512" // bittensor - Falcon-512 with a fixed key
-  | "bittensor-falcon512-rotating" // bittensor - Falcon-512 with a new key after every transaction
-  | "bittensor-falcon1024" // bittensor - Falcon-1024 with a fixed key
-  | "bittensor-falcon1024-rotating" // bittensor - Falcon-1024 with a new key after every transaction
-  Blockchain Examples
+Algorithm	Curve	    Blockchain Examples
 =======================================================================================================================
 ECDSA	    secp256k1	Bitcoin, Ethereum, Litecoin, Bitcoin Cash, Fantom, Celo
 ECDSA	    secp256r1	Ethereum Classic, Fantom, Celo (optional)
