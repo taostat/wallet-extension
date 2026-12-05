@@ -1,5 +1,5 @@
 import type { InitOutput } from "./generated/bittensor_core"
-import init, { initSync } from "./generated/bittensor_core"
+import init, { initSync, stackBounds } from "./generated/bittensor_core"
 
 // Bittensor account keys from subtensor's own Rust core (bittensor-core), compiled to WASM.
 // src/generated is built by scripts/build.sh; see the README.
@@ -20,6 +20,10 @@ let ready: Promise<void> | null = null
 let isLoaded = false
 let instance: InitOutput | null = null
 let hasCrashed = false
+/** The module's stack, `[low, high)` in its memory */
+let stack: [number, number] = [0, 0]
+/** How many `withBittensorCore` calls are running (they can nest) */
+let depth = 0
 
 let markLoaded: () => void
 const loaded = new Promise<void>((resolve) => {
@@ -27,6 +31,8 @@ const loaded = new Promise<void>((resolve) => {
 })
 const setLoaded = (output: InitOutput) => {
   instance = output
+  const [low, high] = stackBounds()
+  stack = [low, high]
   isLoaded = true
   markLoaded()
 }
@@ -95,9 +101,13 @@ export const onBittensorCoreCrash = (callback: () => void) => {
 export const withBittensorCore = <T>(use: () => T): T => {
   if (hasCrashed) throw new Error(BITTENSOR_CORE_CRASHED_ERROR)
   if (!isLoaded) throw new Error(BITTENSOR_CORE_NOT_LOADED_ERROR)
+  depth++
   try {
-    return use()
+    const result = use()
+    wipeStackIfIdle()
+    return result
   } catch (err) {
+    wipeStackIfIdle()
     if (!isBittensorCoreTrap(err)) throw err
     hasCrashed = true
     if (instance) new Uint8Array(instance.memory.buffer).fill(0)
@@ -107,5 +117,18 @@ export const withBittensorCore = <T>(use: () => T): T => {
       // the error below matters more than the callback's
     }
     throw new Error(BITTENSOR_CORE_CRASHED_ERROR, { cause: err })
+  } finally {
+    depth--
   }
+}
+
+/**
+ * Secrets moved through the module's stack stay there once a call returns (bittensor-core only
+ * wipes the ones it holds). Between calls nothing on the stack is live, so zero all of it, once
+ * the outermost `withBittensorCore` call is done. Heap copies are zeroed as they're freed.
+ */
+const wipeStackIfIdle = () => {
+  if (depth !== 1 || !instance) return
+  const [low, high] = stack
+  new Uint8Array(instance.memory.buffer, low, high - low).fill(0)
 }

@@ -10,6 +10,7 @@ use bittensor_core::keys::{self, DEFAULT_SS58_FORMAT};
 use wasm_bindgen::prelude::*;
 
 mod errors;
+mod memory;
 
 use errors::{to_js_err, value_err};
 

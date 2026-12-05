@@ -1,6 +1,11 @@
 /* tslint:disable */
 /* eslint-disable */
 /**
+ * The module's stack, as `[low, high)` byte offsets in its memory. Between calls nothing on it is
+ * live, so the caller zeroes it after each call to drop whatever secrets were moved through it.
+ */
+export function stackBounds(): Uint32Array;
+/**
  * A new 24-word phrase, as quantum-resistant accounts require
  */
 export function generateMnemonic(): string;
@@ -113,6 +118,7 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 
 export interface InitOutput {
   readonly memory: WebAssembly.Memory;
+  readonly stackBounds: () => [number, number];
   readonly __wbg_accountkey_free: (a: number, b: number) => void;
   readonly accountkey_fromMnemonic: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
   readonly accountkey_fromSeed: (a: number, b: number, c: number) => [number, number, number];
@@ -134,10 +140,10 @@ export interface InitOutput {
   readonly __wbindgen_exn_store: (a: number) => void;
   readonly __externref_table_alloc: () => number;
   readonly __wbindgen_export_2: WebAssembly.Table;
+  readonly __wbindgen_free: (a: number, b: number, c: number) => void;
   readonly __wbindgen_malloc: (a: number, b: number) => number;
   readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
   readonly __externref_table_dealloc: (a: number) => void;
-  readonly __wbindgen_free: (a: number, b: number, c: number) => void;
   readonly __wbindgen_start: () => void;
 }
 

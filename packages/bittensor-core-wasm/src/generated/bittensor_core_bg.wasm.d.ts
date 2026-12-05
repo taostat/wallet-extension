@@ -1,6 +1,7 @@
 /* tslint:disable */
 /* eslint-disable */
 export const memory: WebAssembly.Memory;
+export const stackBounds: () => [number, number];
 export const __wbg_accountkey_free: (a: number, b: number) => void;
 export const accountkey_fromMnemonic: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
 export const accountkey_fromSeed: (a: number, b: number, c: number) => [number, number, number];
@@ -22,8 +23,8 @@ export const subtensorVersion: () => [number, number];
 export const __wbindgen_exn_store: (a: number) => void;
 export const __externref_table_alloc: () => number;
 export const __wbindgen_export_2: WebAssembly.Table;
+export const __wbindgen_free: (a: number, b: number, c: number) => void;
 export const __wbindgen_malloc: (a: number, b: number) => number;
 export const __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
 export const __externref_table_dealloc: (a: number) => void;
-export const __wbindgen_free: (a: number, b: number, c: number) => void;
 export const __wbindgen_start: () => void;
