@@ -126,16 +126,6 @@ export default interface MessageTypes {
   accountsCatalogSubscribe: (cb: (trees: Trees) => void) => UnsubscribeFn
   accountsCatalogRunActions: (actions: RequestAccountsCatalogAction[]) => Promise<boolean>
   accountForget: (address: string) => Promise<boolean>
-  accountExport: (
-    address: string,
-    password: string,
-    exportPw: string,
-  ) => Promise<{ exportedJson: KeyringPair$Json }>
-  accountExportQuantumJson: (
-    address: string,
-    password: string,
-    exportPw: string,
-  ) => Promise<{ exportedJson: KeyringPairs$Json }>
   accountAddSubstrateSecret: (options: RequestAddAccountSubstrateSecret) => Promise<string>
   taoAppBackupRead: (
     backup: string,
@@ -145,6 +135,8 @@ export default interface MessageTypes {
   accountExportAll: (
     password: string,
     exportPw: string,
+    /** only these accounts; all of them if left out */
+    addresses?: string[],
   ) => Promise<{ exportedJson: KeyringPairs$Json }>
   accountTaostatsAppImport: (
     address: string,

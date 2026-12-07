@@ -237,7 +237,7 @@ describe("export all accounts", () => {
   })
 })
 
-describe("export one quantum-resistant account as JSON", () => {
+describe("export chosen accounts", () => {
   const password = {
     checkPassword: vi.fn(async (pw: string) => {
       if (pw !== "pass") throw new Error("Incorrect password")
@@ -248,80 +248,104 @@ describe("export one quantum-resistant account as JSON", () => {
   const send = <M extends MessageTypes>(type: M, request: RequestTypes[M]) =>
     handler.handle("1", type, request, {} as Port) as Promise<ResponseTypes[M]>
 
-  const exportOne = (passwordAttempt = "pass") =>
-    send("pri(accounts.export.quantumJson)", {
-      address: "5Seed",
+  const exportChosen = (addresses: string[], passwordAttempt = "pass") =>
+    send("pri(accounts.export.all)", {
       password: passwordAttempt,
       exportPw: "export-pw",
+      addresses,
     })
 
+  // real SS58 addresses: accounts are matched by address
+  const SR_ADDRESS = "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY"
+  const SEED_ADDRESS = "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty"
+  const WATCHED_ADDRESS = "5FLSigC9HGRKVhB9FiEo4Y3koPsNmBmLJbpXg2mp1hXcS59Y"
+  const SR25519 = {
+    type: "keypair",
+    curve: "sr25519",
+    address: SR_ADDRESS,
+    name: "Sr",
+    createdAt: 0,
+  }
+  const SEED_ACCOUNT = {
+    type: "keypair",
+    curve: "bittensor-falcon512-rotating",
+    address: SEED_ADDRESS,
+    name: "Falcon",
+    createdAt: 0,
+  }
+  const WATCHED = { type: "watch-only", address: WATCHED_ADDRESS, name: "Watch", createdAt: 0 }
+
   beforeEach(() => {
-    vi.mocked(keyringStore.getAccount).mockReset()
+    vi.mocked(keyringStore.getAccounts).mockResolvedValue([SR25519, SEED_ACCOUNT, WATCHED] as never)
     vi.mocked(keyringStore.getAccountSecretKey).mockReset()
     vi.mocked(keyringStore.getMnemonicText).mockReset()
+    vi.mocked(withPjsKeyringPair).mockReset()
+    vi.mocked(withPjsKeyringPair).mockImplementation(
+      async (address) =>
+        ({
+          ok: true,
+          err: false,
+          val: {
+            address,
+            meta: { name: "Sr" },
+            encoded: "xx",
+            encoding: { content: ["pkcs8", "sr25519"], type: ["none"], version: "3" },
+          },
+        }) as never,
+    )
   })
 
-  it("exports the account alone, in the export-all format, with its name", async () => {
-    vi.mocked(keyringStore.getAccount).mockResolvedValue({
-      type: "keypair",
-      curve: "bittensor-falcon512-rotating",
-      address: "5Seed",
-      name: "Falcon",
-      createdAt: 0,
-    } as never)
+  it("exports one quantum-resistant account alone, with its name", async () => {
     const secretKey = hex.decode(SEED.slice(2))
     vi.mocked(keyringStore.getAccountSecretKey).mockResolvedValue(secretKey)
 
-    const { exportedJson } = await exportOne()
+    const { exportedJson } = await exportChosen([SEED_ADDRESS])
 
     // an empty pjs batch that still opens with the file's password
     expect(exportedJson.accounts).toEqual([])
     expect(JSON.parse(u8aToString(jsonDecrypt(exportedJson, "export-pw")))).toEqual([])
+    expect(withPjsKeyringPair).not.toHaveBeenCalled()
 
     const section = getQuantumAccountsJson(exportedJson)
-    expect(section?.accounts).toEqual([{ address: "5Seed", name: "Falcon" }])
-    expect(decryptQuantumAccountsJson(section!, "export-pw")).toEqual([ENTRIES[1]])
+    expect(section?.accounts).toEqual([{ address: SEED_ADDRESS, name: "Falcon" }])
+    expect(decryptQuantumAccountsJson(section!, "export-pw")).toEqual([
+      { ...ENTRIES[1], address: SEED_ADDRESS },
+    ])
     expect(JSON.stringify(exportedJson)).not.toContain("2929")
-
-    expect(keyringStore.getAccountSecretKey).toHaveBeenCalledWith("5Seed", "session-hash")
     expect(secretKey.every((byte) => byte === 0)).toBe(true)
   })
 
+  it("exports one ordinary account alone, without a quantum-resistant section", async () => {
+    const { exportedJson } = await exportChosen([SR_ADDRESS])
+
+    expect(exportedJson.accounts.map((a) => a.address)).toEqual([SR_ADDRESS])
+    expect(exportedJson).not.toHaveProperty("quantumAccounts")
+    expect(keyringStore.getAccountSecretKey).not.toHaveBeenCalled()
+  })
+
   it("falls back to the seed when the phrase isn't a 24-word one", async () => {
-    vi.mocked(keyringStore.getAccount).mockResolvedValue({
-      type: "keypair",
-      curve: "bittensor-falcon512-rotating",
-      address: "5Seed",
-      name: "Falcon",
-      createdAt: 0,
-      mnemonicId: "m1",
-      derivationPath: "",
-    } as never)
+    vi.mocked(keyringStore.getAccounts).mockResolvedValue([
+      { ...SEED_ACCOUNT, mnemonicId: "m1", derivationPath: "" },
+    ] as never)
     vi.mocked(keyringStore.getMnemonicText).mockResolvedValue(ABANDON_ABOUT)
     vi.mocked(keyringStore.getAccountSecretKey).mockResolvedValue(hex.decode(SEED.slice(2)))
 
-    const { exportedJson } = await exportOne()
+    const { exportedJson } = await exportChosen([SEED_ADDRESS])
 
     const [entry] = decryptQuantumAccountsJson(getQuantumAccountsJson(exportedJson)!, "export-pw")
     expect(entry.recovery).toEqual({ kind: "seed", seedHex: SEED })
   })
 
-  it("refuses a wrong password before reading anything", async () => {
-    await expect(exportOne("wrong")).rejects.toThrow("Incorrect password")
-    expect(keyringStore.getAccount).not.toHaveBeenCalled()
+  it("refuses when nothing chosen can be exported", async () => {
+    await expect(exportChosen([WATCHED_ADDRESS, "5Unknown"])).rejects.toThrow(
+      "No accounts to export",
+    )
+    expect(withPjsKeyringPair).not.toHaveBeenCalled()
     expect(keyringStore.getAccountSecretKey).not.toHaveBeenCalled()
   })
 
-  it("refuses an account that isn't quantum-resistant", async () => {
-    vi.mocked(keyringStore.getAccount).mockResolvedValue({
-      type: "keypair",
-      curve: "sr25519",
-      address: "5Seed",
-      name: "Sr",
-      createdAt: 0,
-    } as never)
-
-    await expect(exportOne()).rejects.toThrow("Not a quantum-resistant account")
+  it("refuses a wrong password before reading anything", async () => {
+    await expect(exportChosen([SEED_ADDRESS], "wrong")).rejects.toThrow("Incorrect password")
     expect(keyringStore.getAccountSecretKey).not.toHaveBeenCalled()
   })
 })

@@ -142,15 +142,11 @@ export interface RequestAccountForget {
   address: string
 }
 
-export interface RequestAccountExport {
-  address: string
-  password: string
-  exportPw: string
-}
-
 export interface RequestAccountExportAll {
   password: string
   exportPw: string
+  /** only these accounts; all of them if left out */
+  addresses?: string[]
 }
 
 export interface RequestAccountTaostatsAppImport {
@@ -255,9 +251,7 @@ export interface AccountsMessages {
   "pri(accounts.taoAppBackup.import)": [RequestTaoAppBackupImport, string[]]
   "pri(accounts.create.json)": [RequestAccountCreateFromJson, string[]] // TODO use add.keypair instead
   "pri(accounts.forget)": [RequestAccountForget, boolean]
-  "pri(accounts.export)": [RequestAccountExport, ResponseAccountExport]
   "pri(accounts.export.all)": [RequestAccountExportAll, ResponseAccountsExport]
-  "pri(accounts.export.quantumJson)": [RequestAccountExport, ResponseAccountsExport]
   "pri(accounts.taostatsAppImport)": [
     RequestAccountTaostatsAppImport,
     ResponseAccountTaostatsAppImport,

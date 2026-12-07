@@ -102,18 +102,14 @@ export const api: MessageTypes = {
   accountsCatalogRunActions: (actions) =>
     messageService.sendMessage("pri(accounts.catalog.runActions)", actions),
   accountForget: (address) => messageService.sendMessage("pri(accounts.forget)", { address }),
-  accountExport: (address, password, exportPw) =>
-    messageService.sendMessage("pri(accounts.export)", { address, password, exportPw }),
   accountAddSubstrateSecret: (options) =>
     messageService.sendMessage("pri(accounts.add.substrateSecret)", options),
   taoAppBackupRead: (backup, password) =>
     messageService.sendMessage("pri(accounts.taoAppBackup.read)", { backup, password }),
   taoAppBackupImport: (backup, password, ids) =>
     messageService.sendMessage("pri(accounts.taoAppBackup.import)", { backup, password, ids }),
-  accountExportQuantumJson: (address, password, exportPw) =>
-    messageService.sendMessage("pri(accounts.export.quantumJson)", { address, password, exportPw }),
-  accountExportAll: (password, exportPw) =>
-    messageService.sendMessage("pri(accounts.export.all)", { password, exportPw }),
+  accountExportAll: (password, exportPw, addresses) =>
+    messageService.sendMessage("pri(accounts.export.all)", { password, exportPw, addresses }),
   accountTaostatsAppImport: (address, password, pin) =>
     messageService.sendMessage("pri(accounts.taostatsAppImport)", { address, password, pin }),
   accountRename: (address, name) =>

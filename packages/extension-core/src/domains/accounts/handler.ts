@@ -10,6 +10,7 @@ import {
   encryptTaostatsAppImport,
   getAccountPlatformFromAddress,
   getPublicKeyFromSecret,
+  isAddressEqual,
   isMlDsaMnemonic,
   isQuantumCurve,
   KeypairCurve,
@@ -30,7 +31,6 @@ import type { TaoAppAccount, TaoAppAccountSecret } from "./taoAppBackup"
 import type {
   RequestAccountContactUpdate,
   RequestAccountCreateFromJson,
-  RequestAccountExport,
   RequestAccountExportAll,
   RequestAccountExternalSetIsPortfolio,
   RequestAccountForget,
@@ -46,7 +46,6 @@ import type {
   RequestNextDerivationPath,
   RequestTaoAppBackupImport,
   RequestTaoAppBackupRead,
-  ResponseAccountExport,
   ResponseAccountTaostatsAppImport,
   ResponseTaoAppBackupRead,
 } from "./types"
@@ -149,27 +148,6 @@ export default class AccountsHandler extends ExtensionHandler {
     return true
   }
 
-  private async accountExport({
-    address,
-    password,
-    exportPw,
-  }: RequestAccountExport): Promise<ResponseAccountExport> {
-    await this.stores.password.checkPassword(password)
-
-    if (isAccountBittensorQuantum(await keyringStore.getAccount(address)))
-      throw new Error("Quantum-resistant accounts are backed up with their recovery phrase only")
-
-    const { err, val } = await withPjsKeyringPair(address, async (pair) => {
-      walletAnalytics.capture("account export", { type: pair.type, mode: "json" })
-
-      return {
-        exportedJson: pair.toJson(exportPw),
-      }
-    })
-    if (err) throw new Error(val as string)
-    return val
-  }
-
   /**
    * A quantum-resistant account's secret for its export file: its recovery phrase if the wallet
    * keeps one, otherwise the 32-byte seed its keys come from (all an account imported from a seed has).
@@ -229,16 +207,21 @@ export default class AccountsHandler extends ExtensionHandler {
   }
 
   /**
-   * Exports all hot accounts to a json file using p.js compatible json format. Quantum-resistant
+   * Exports hot accounts (all, or the chosen ones) to a json file using p.js compatible json format. Quantum-resistant
    * accounts, which that format can't hold, go in an extra `quantumAccounts` section.
    */
   private async accountExportAll({
     password,
     exportPw,
+    addresses,
   }: RequestAccountExportAll): Promise<ResponseAccountsExport> {
     await this.stores.password.checkPassword(password)
 
-    const accounts = await keyringStore.getAccounts()
+    // all accounts, or only the ones the user picked
+    const accounts = (await keyringStore.getAccounts()).filter(
+      (account) =>
+        !addresses || addresses.some((address) => isAddressEqual(address, account.address)),
+    )
 
     const accountsToExport = accounts.filter(
       (account) =>
@@ -247,6 +230,10 @@ export default class AccountsHandler extends ExtensionHandler {
         // only export pjs compatible accounts to be compatible with pjs json format
         ["sr25519", "ed25519", "ecdsa", "ethereum"].includes(account.curve),
     )
+    // quantum-resistant keys don't fit the pjs format: they go in a section of their own
+    const quantumAccounts = accounts.filter(isAccountBittensorQuantum)
+    if (!accountsToExport.length && !quantumAccounts.length)
+      throw new Error("No accounts to export")
 
     const jsonAccounts: KeyringPair$Json[] = []
 
@@ -269,38 +256,15 @@ export default class AccountsHandler extends ExtensionHandler {
       },
     ) as KeyringPairs$Json
 
-    // quantum-resistant keys don't fit the pjs format: add them in a section of their own
-    const quantumAccounts = accounts.filter(isAccountBittensorQuantum)
     if (quantumAccounts.length)
       Object.assign(exportedJson, {
         quantumAccounts: await this.getQuantumAccountsJson(quantumAccounts, exportPw),
       })
 
-    return { exportedJson }
-  }
-
-  /**
-   * One quantum-resistant account as a password-protected file: the "export all" format holding
-   * just this account, so it imports through Import via JSON with its name.
-   */
-  private async accountExportQuantumJson({
-    address,
-    password,
-    exportPw,
-  }: RequestAccountExport): Promise<ResponseAccountsExport> {
-    await this.stores.password.checkPassword(password)
-
-    const account = await keyringStore.getAccount(address)
-    assert(isAccountBittensorQuantum(account), "Not a quantum-resistant account")
-
-    walletAnalytics.capture("account export", { type: account.curve, mode: "json" })
-
-    // an empty pjs batch, which also lets the file's password be checked the usual way
-    const exportedJson = objectSpread(
-      {},
-      jsonEncrypt(stringToU8a(JSON.stringify([])), ["batch-pkcs8"], exportPw),
-      { accounts: [], quantumAccounts: await this.getQuantumAccountsJson([account], exportPw) },
-    ) as KeyringPairs$Json
+    walletAnalytics.capture("account export", {
+      mode: "json",
+      count: jsonAccounts.length + quantumAccounts.length,
+    })
 
     return { exportedJson }
   }
@@ -638,10 +602,6 @@ export default class AccountsHandler extends ExtensionHandler {
         return this.accountExternalSetIsPortfolio(request as RequestAccountExternalSetIsPortfolio)
       case "pri(accounts.forget)":
         return this.accountForget(request as RequestAccountForget)
-      case "pri(accounts.export)":
-        return this.accountExport(request as RequestAccountExport)
-      case "pri(accounts.export.quantumJson)":
-        return this.accountExportQuantumJson(request as RequestAccountExport)
       case "pri(accounts.export.all)":
         return this.accountExportAll(request as RequestAccountExportAll)
       case "pri(accounts.taostatsAppImport)":

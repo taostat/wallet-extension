@@ -11,10 +11,10 @@ import { Navigate, Route, Routes } from "react-router-dom"
 import { FadeIn } from "@taostats/components/FadeIn"
 import { SuspenseTracker } from "@taostats/components/SuspenseTracker"
 import { api } from "@ui/api"
-import { AccountExportModal } from "@ui/domains/Account/AccountExportModal"
 import { AccountRemoveModal } from "@ui/domains/Account/AccountRemoveModal"
 import { AccountRenameModal } from "@ui/domains/Account/AccountRenameModal"
 import { BittensorRegisterModal } from "@ui/domains/Account/BittensorRegistration/BittensorRegisterModal"
+import { ExportAccountsModal } from "@ui/domains/Account/ExportAccountsModal"
 import { CopyAddressModal } from "@ui/domains/CopyAddress"
 import { CrossChainOrderTrackers } from "@ui/domains/CrossChain/CrossChainOrderTrackers"
 import { CrossChainSellModal } from "@ui/domains/CrossChain/CrossChainSellModal"
@@ -81,7 +81,7 @@ const Popup = () => {
         </Routes>
       </Suspense>
       <Suspense fallback={<SuspenseTracker name="Modals & alerts" />}>
-        <AccountExportModal />
+        <ExportAccountsModal />
         <AccountRemoveModal />
         <AccountRenameModal />
         <StakeModal />

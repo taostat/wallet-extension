@@ -7,7 +7,7 @@ import { LinkExternal01 } from "@untitledui/icons/LinkExternal01"
 import { Send01 } from "@untitledui/icons/Send01"
 import { Settings01 } from "@untitledui/icons/Settings01"
 import { XClose } from "@untitledui/icons/XClose"
-import { Account, getAccountGenesisHash, isAccountBittensorQuantum } from "extension-core"
+import { Account, getAccountGenesisHash } from "extension-core"
 import React, { FC, forwardRef, Suspense, useCallback, useMemo } from "react"
 import { useTranslation } from "react-i18next"
 import { useNavigate } from "react-router-dom"
@@ -20,9 +20,12 @@ import {
 } from "taostats-ui"
 
 import { SuspenseTracker } from "@taostats/components/SuspenseTracker"
-import { useAccountExportModal } from "@ui/domains/Account/AccountExportModal"
 import { useAccountRemoveModal } from "@ui/domains/Account/AccountRemoveModal"
 import { useAccountRenameModal } from "@ui/domains/Account/AccountRenameModal"
+import {
+  isAccountExportable,
+  useExportAccountsModal,
+} from "@ui/domains/Account/ExportAccountsModal"
 import { useCopyAddressModal } from "@ui/domains/CopyAddress"
 import { useViewOnExplorer } from "@ui/domains/ViewOnExplorer"
 import { useAccountToggleIsPortfolio } from "@ui/hooks/useAccountToggleIsPortfolio"
@@ -119,11 +122,11 @@ export const AccountContextMenu = forwardRef<HTMLElement, Props>(function Accoun
     [_openAccountRenameModal, account],
   )
 
-  const { canExportAccountFunc, open: _openAccountExportModal } = useAccountExportModal()
-  const canExport = useMemo(() => canExportAccountFunc(account), [account, canExportAccountFunc])
+  const { open: openExportModal } = useExportAccountsModal()
+  const canExport = useMemo(() => isAccountExportable(account), [account])
   const openAccountExportModal = useCallback(
-    () => _openAccountExportModal(account),
-    [_openAccountExportModal, account],
+    () => account && openExportModal([account.address]),
+    [openExportModal, account],
   )
 
   const { open: _openAccountRemoveModal } = useAccountRemoveModal()
@@ -171,9 +174,7 @@ export const AccountContextMenu = forwardRef<HTMLElement, Props>(function Accoun
               )}
               {canExport && (
                 <ContextMenuActionItem
-                  label={
-                    isAccountBittensorQuantum(account) ? t("Export recovery") : t("Export as JSON")
-                  }
+                  label={t("Export as JSON")}
                   icon={Download01}
                   onClick={openAccountExportModal}
                 />

@@ -34,10 +34,7 @@ import { AccountIconCopyAddressButton } from "@ui/domains/Account/AccountIconCop
 import { AccountTypeIcon } from "@ui/domains/Account/AccountTypeIcon"
 import { Address } from "@ui/domains/Account/Address"
 import { AllAccountsIcon } from "@ui/domains/Account/AllAccountsIcon"
-import {
-  ExportAllAccountsModal,
-  useExportAllAccountsModal,
-} from "@ui/domains/Account/ExportAllAccountsModal"
+import { useExportAccountsModal } from "@ui/domains/Account/ExportAccountsModal"
 import { FolderContextMenu } from "@ui/domains/Account/FolderContextMenu"
 import { NewFolderModal, useNewFolderModal } from "@ui/domains/Account/NewFolderModal"
 import { Fiat } from "@ui/domains/Asset/Fiat"
@@ -209,8 +206,8 @@ const AccountsOverflowMenu = () => {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { genericEvent } = useAnalytics()
-  const { isOpenExportAll, canExportAll, openExportAll, closeExportAll } =
-    useExportAllAccountsModal()
+  const { canExport, open: openExport } = useExportAccountsModal()
+  const openExportAll = useCallback(() => openExport(), [openExport])
 
   const handleManageAccountsClick = useCallback(() => {
     genericEvent("goto manage accounts", { from: "sidebar" })
@@ -229,12 +226,13 @@ const AccountsOverflowMenu = () => {
           <ContextMenuItem onClick={handleManageAccountsClick}>
             {t("Manage Accounts")}
           </ContextMenuItem>
-          {canExportAll && (
-            <ContextMenuItem onClick={openExportAll}>{t("Export all as JSON")}</ContextMenuItem>
+          {canExport && (
+            <ContextMenuItem onClick={openExportAll}>
+              {t("Export accounts as JSON")}
+            </ContextMenuItem>
           )}
         </ContextMenuContent>
       </ContextMenu>
-      <ExportAllAccountsModal isOpen={isOpenExportAll} onClose={closeExportAll} />
     </>
   )
 }
