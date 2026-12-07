@@ -374,7 +374,7 @@ export const AccountAddMnemonicForm = () => {
             <>
               <p className="text-fg-secondary mt-1 text-xs">
                 {t(
-                  "Signs with ML-DSA or Falcon and works on Bittensor only, with higher fees. It can't sign messages, and some dapps don't support it.",
+                  "Signs with ML-DSA or Falcon. It can't sign messages, and some dapps don't support it.",
                 )}
               </p>
               <QuantumResistantKeyTypeSelector
@@ -394,20 +394,20 @@ export const AccountAddMnemonicForm = () => {
           )}
           {!quantumResistant && platform === "polkadot" && (
             <>
-              <Checkbox
-                checked={!!ed25519}
-                onChange={(e) => setValue("ed25519", e.target.checked, { shouldValidate: true })}
-                className="text-fg-secondary hover:text-fg-secondary mt-3 text-sm"
-              >
-                {t("ed25519 account")}
-              </Checkbox>
-              {ed25519 && (
-                <p className="text-fg-secondary mt-1 text-xs">
-                  {t(
-                    "For accounts another wallet, such as tao.app, created with ed25519 keys. The same recovery phrase gives a different address for each key type.",
-                  )}
-                </p>
-              )}
+              <div className="mt-3">
+                <Checkbox
+                  checked={!!ed25519}
+                  onChange={(e) => setValue("ed25519", e.target.checked, { shouldValidate: true })}
+                  className="text-fg-secondary hover:text-fg-secondary text-sm"
+                >
+                  {t("ed25519 account")}
+                </Checkbox>
+              </div>
+              <p className="text-fg-secondary mt-1 text-xs">
+                {t(
+                  "Most Bittensor accounts are sr25519. The same recovery phrase gives a different address for each key type: check the address below.",
+                )}
+              </p>
             </>
           )}
           <Spacer small />
