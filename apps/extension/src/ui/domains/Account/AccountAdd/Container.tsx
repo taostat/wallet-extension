@@ -63,7 +63,7 @@ function NewAccountMethodButtons() {
         iconLeft={Key01}
         iconRight={ChevronRight}
         title={t("Import via Private Key")}
-        subtitle={t("A hex seed or secret key, sr25519 or ed25519")}
+        subtitle={t("A hex seed or secret key, quantum-resistant seeds included")}
         to="/accounts/add/pk"
       />
       <CtaButton
@@ -77,17 +77,10 @@ function NewAccountMethodButtons() {
         iconLeft={Upload01}
         iconRight={ChevronRight}
         title={t("Import from tao.app")}
-        subtitle={t("Moving from tao.app? Bring your accounts with its backup file")}
-        to="/accounts/add/tao-app"
-      />
-      <CtaButton
-        iconLeft={Atom01}
-        iconRight={ChevronRight}
-        title={t("Import Quantum-Resistant Account from Text")}
         subtitle={t(
-          "Paste a recovery phrase, seed or recovery export from btcli, tao.app and others",
+          "Moving from tao.app? Bring your accounts with its backup file or a recovery export",
         )}
-        to="/accounts/add/quantum-seed"
+        to="/accounts/add/tao-app"
       />
       <CtaButton
         iconLeft={Eye}

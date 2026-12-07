@@ -47,12 +47,6 @@ const useBreadcrumbItems = (): Partial<Record<string, BreadcrumbItemProps[]>> =>
         accountsAdd("new"),
         { label: t("Private Key"), to: "/accounts/add/pk" },
       ],
-      "/accounts/add/quantum-seed": [
-        settings,
-        accounts,
-        accountsAdd("new"),
-        { label: t("Quantum-Resistant Account from Text"), to: "/accounts/add/quantum-seed" },
-      ],
       "/accounts/add/tao-app": [
         settings,
         accounts,
