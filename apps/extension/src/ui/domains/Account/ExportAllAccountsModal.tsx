@@ -126,7 +126,7 @@ const ExportAllAccountsForm = ({ onSuccess }: { onSuccess?: () => void }) => {
         </p>
         <p className="text-fg-secondary text-sm">
           {t(
-            "Please note that only accounts whose private keys are stored in Taostats can be exported. Hardware, QR-based, Signet and watch-only accounts will not be exported.",
+            "Please note that only accounts whose private keys are stored in Taostats can be exported. Hardware, QR-based, and watch-only accounts will not be exported.",
           )}
         </p>
         {hasQuantumAccounts && (
