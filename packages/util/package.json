@@ -21,10 +21,10 @@
   },
   "dependencies": {
     "bignumber.js": "^9.1.2",
+    "clsx": "^2.1.1",
+    "lodash-es": "4.18.1",
     "rxjs": "^7.8.1",
-    "tailwind-merge": "^2.5.4",
-    "lodash-es": "4.17.21",
-    "clsx": "^2.1.1"
+    "tailwind-merge": "^2.5.4"
   },
   "devDependencies": {
     "@taostats-wallet/eslint-config": "workspace:*",
