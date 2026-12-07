@@ -15,6 +15,7 @@ import {
   KeypairCurve,
 } from "@taostats-wallet/crypto"
 import {
+  AccountKeypair,
   AccountType,
   AddAccountKeypairOptions,
   isAccountBittensorQuantum,
@@ -59,6 +60,7 @@ import { keyringStore } from "../keyring/store"
 import { getNextDerivationPathForMnemonicId } from "../keyring/utils"
 import { withPjsKeyringPair } from "../keyring/withPjsKeyringPair"
 import { sortAccounts } from "./helpers"
+import { encryptQuantumAccountsJson, QuantumAccountsJsonEntry } from "./quantumAccountsJson"
 import { formatQuantumRecoveryExport } from "./quantumRecovery"
 import { getQuantumRecoveryMaster } from "./quantumRecoveryKey"
 import { AccountsCatalogData, emptyCatalog } from "./store.catalog"
@@ -189,23 +191,27 @@ export default class AccountsHandler extends ExtensionHandler {
 
     walletAnalytics.capture("account export", { type: account.curve, mode: "recovery" })
 
+    return {
+      exported: formatQuantumRecoveryExport(
+        account.curve,
+        await this.getQuantumRecovery(account, passwordHash),
+      ),
+    }
+  }
+
+  private async getQuantumRecovery(
+    account: AccountKeypair,
+    passwordHash: string,
+  ): Promise<QuantumRecovery> {
     if (account.mnemonicId && !account.derivationPath) {
       const phrase = await keyringStore.getMnemonicText(account.mnemonicId, passwordHash)
       // recovery exports hold 24-word phrases only; any other phrase falls back to the seed
-      if (isMlDsaMnemonic(phrase))
-        return {
-          exported: formatQuantumRecoveryExport(account.curve, { kind: "mnemonic", phrase }),
-        }
+      if (isMlDsaMnemonic(phrase)) return { kind: "mnemonic", phrase }
     }
 
-    const secretKey = await keyringStore.getAccountSecretKey(address, passwordHash)
+    const secretKey = await keyringStore.getAccountSecretKey(account.address, passwordHash)
     try {
-      return {
-        exported: formatQuantumRecoveryExport(account.curve, {
-          kind: "seed",
-          seedHex: u8aToHex(secretKey) as `0x${string}`,
-        }),
-      }
+      return { kind: "seed", seedHex: u8aToHex(secretKey) as `0x${string}` }
     } finally {
       secretKey.fill(0)
     }
@@ -248,7 +254,8 @@ export default class AccountsHandler extends ExtensionHandler {
   }
 
   /**
-   * Exports all hot accounts to a json file using p.js compatible json format.
+   * Exports all hot accounts to a json file using p.js compatible json format. Quantum-resistant
+   * accounts, which that format can't hold, go in an extra `quantumAccounts` section.
    */
   private async accountExportAll({
     password,
@@ -286,6 +293,27 @@ export default class AccountsHandler extends ExtensionHandler {
         })),
       },
     ) as KeyringPairs$Json
+
+    // quantum-resistant keys don't fit the pjs format: add them in a section of their own
+    const quantumAccounts = accounts.filter(isAccountBittensorQuantum)
+    if (quantumAccounts.length) {
+      // secrets are encrypted with the session password hash, not the plaintext
+      const passwordHash = await this.stores.password.getPassword()
+      assert(passwordHash, "Unauthorised")
+
+      const entries: QuantumAccountsJsonEntry[] = []
+      for (const account of quantumAccounts)
+        entries.push({
+          address: account.address,
+          name: account.name,
+          curve: account.curve,
+          recovery: await this.getQuantumRecovery(account, passwordHash),
+        })
+
+      Object.assign(exportedJson, {
+        quantumAccounts: encryptQuantumAccountsJson(entries, exportPw),
+      })
+    }
 
     return { exportedJson }
   }

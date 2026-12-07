@@ -1,4 +1,5 @@
 import { yupResolver } from "@hookform/resolvers/yup"
+import { isAccountBittensorQuantum } from "@taostats-wallet/keyring"
 import { FC, useCallback, useEffect, useMemo } from "react"
 import { useForm } from "react-hook-form"
 import { Trans, useTranslation } from "react-i18next"
@@ -55,6 +56,8 @@ type FormData = {
 const ExportAllAccountsForm = ({ onSuccess }: { onSuccess?: () => void }) => {
   const { t } = useTranslation()
   const { password } = usePasswordUnlock()
+  const accounts = useAccounts()
+  const hasQuantumAccounts = useMemo(() => accounts.some(isAccountBittensorQuantum), [accounts])
 
   const schema = useMemo(
     () =>
@@ -126,6 +129,13 @@ const ExportAllAccountsForm = ({ onSuccess }: { onSuccess?: () => void }) => {
             "Please note that only polkadot.js compatible accounts with stored private keys can be exported. Hardware, QR-based, and watch-only accounts will not be exported.",
           )}
         </p>
+        {hasQuantumAccounts && (
+          <p className="text-fg-secondary mt-4 text-sm">
+            {t(
+              "Quantum-resistant accounts are included, but only Taostats can restore them from this file. Other wallets will import your other accounts and skip these.",
+            )}
+          </p>
+        )}
         <div className="mt-6">
           <div className="mb-3 flex h-[1.2em] items-center justify-between text-sm">
             <div className="text-fg-disabled">
@@ -190,11 +200,13 @@ export const useExportAllAccountsModal = () => {
       ),
     [accounts],
   )
+  // quantum-resistant accounts go in a section of the file only Taostats reads
+  const hasQuantumAccounts = useMemo(() => accounts.some(isAccountBittensorQuantum), [accounts])
 
   return {
     isOpenExportAll,
     openExportAll,
     closeExportAll,
-    canExportAll: !!exportableAccounts.length,
+    canExportAll: !!exportableAccounts.length || hasQuantumAccounts,
   }
 }
