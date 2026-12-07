@@ -54,6 +54,16 @@ export const useAccountExportModal = () => {
   const exportAccount = useCallback(
     async (password: string, newPw: string) => {
       if (!account) return
+      // quantum-resistant keys don't fit a pjs account file: export the "export all" format instead
+      if (isAccountBittensorQuantum(account)) {
+        const { exportedJson } = await api.accountExportQuantumJson(
+          account.address,
+          password,
+          newPw,
+        )
+        downloadJson(exportedJson, account.name || "taostats")
+        return
+      }
       const { exportedJson } = await api.accountExport(account.address, password, newPw)
       downloadJson(exportedJson, `${exportedJson.meta?.name || "taostats"}`)
     },
@@ -70,7 +80,8 @@ type FormData = {
 
 const ExportAccountForm = ({ onSuccess }: { onSuccess?: () => void }) => {
   const { t } = useTranslation()
-  const { canExportAccount, exportAccount } = useAccountExportModal()
+  const { account, canExportAccount, exportAccount } = useAccountExportModal()
+  const isQuantum = isAccountBittensorQuantum(account)
   const { password } = usePasswordUnlock()
 
   const schema = useMemo(
@@ -137,6 +148,13 @@ const ExportAccountForm = ({ onSuccess }: { onSuccess?: () => void }) => {
             password. This avoids exposing your Taostats password to other wallets or applications.
           </Trans>
         </p>
+        {isQuantum && (
+          <p className="text-fg-secondary text-sm">
+            {t(
+              "Restore it with Import via JSON in Taostats, which brings back the account's name too. Other wallets can't read this file.",
+            )}
+          </p>
+        )}
 
         <div className="mt-6">
           <div className="mb-3 flex h-[1.2em] items-center justify-between text-sm">
@@ -188,8 +206,8 @@ const ExportAccountForm = ({ onSuccess }: { onSuccess?: () => void }) => {
 }
 
 /**
- * A quantum-resistant account has no JSON export: its recovery export (the account type with its
- * recovery phrase or seed) imports it here or in tao.app.
+ * The plain-text alternative to a quantum-resistant account's JSON file: its recovery export (the
+ * account type with its recovery phrase or seed), which tao.app also reads.
  */
 const ExportQuantumRecovery = ({ account }: { account: Account }) => {
   const { t } = useTranslation()
@@ -229,7 +247,7 @@ const ExportQuantumRecovery = ({ account }: { account: Account }) => {
     <div className="flex flex-col gap-6">
       <p className="text-fg-secondary text-sm">
         {t(
-          "Anyone with this recovery export controls the account. Keep it offline and never share it. Paste it into Import Quantum-Resistant Seed, here or in another wallet, to restore the account.",
+          "This is not encrypted: anyone who sees it controls the account. Only use it to move the account to a wallet that can't read Taostats files, such as tao.app, and keep it offline. In Taostats, paste it into Import Quantum-Resistant Account from Text.",
         )}
       </p>
       <pre className="bg-secondary text-fg-primary max-h-80 select-all overflow-auto whitespace-pre-wrap break-all rounded p-4 font-mono text-xs">
@@ -246,10 +264,19 @@ export const AccountExportModal = () => {
   const { t } = useTranslation()
   const { account, isOpen, close } = useAccountExportModal()
   const isQuantum = isAccountBittensorQuantum(account)
+  const [showPlainText, setShowPlainText] = useState(false)
+
+  // always start from the encrypted file
+  useEffect(() => {
+    if (!isOpen) setShowPlainText(false)
+  }, [isOpen])
+
   return (
     <Modal containerId="main" isOpen={isOpen} onDismiss={close}>
       <ModalDialog
-        title={isQuantum ? t("Export recovery") : t("Export account JSON")}
+        title={
+          isQuantum && showPlainText ? t("Plain-text recovery export") : t("Export account JSON")
+        }
         className="w-[503px]"
         onClose={close}
       >
@@ -261,7 +288,20 @@ export const AccountExportModal = () => {
           }
         >
           {isQuantum && account ? (
-            <ExportQuantumRecovery account={account} />
+            showPlainText ? (
+              <ExportQuantumRecovery account={account} />
+            ) : (
+              <>
+                <ExportAccountForm onSuccess={close} />
+                <button
+                  type="button"
+                  className="text-fg-tertiary hover:text-fg-secondary mt-6 w-full text-center text-xs"
+                  onClick={() => setShowPlainText(true)}
+                >
+                  {t("Moving to tao.app or another wallet? Show a plain-text recovery export")}
+                </button>
+              </>
+            )
           ) : (
             <ExportAccountForm onSuccess={close} />
           )}

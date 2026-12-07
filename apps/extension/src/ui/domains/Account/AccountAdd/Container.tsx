@@ -70,7 +70,7 @@ function NewAccountMethodButtons() {
         iconLeft={FilePlus01}
         iconRight={ChevronRight}
         title={t("Import via JSON")}
-        subtitle={t("Import your Taostats Wallet file")}
+        subtitle={t("A password-protected file exported from Taostats")}
         to="/accounts/add/json"
       />
       <CtaButton
@@ -83,8 +83,10 @@ function NewAccountMethodButtons() {
       <CtaButton
         iconLeft={Atom01}
         iconRight={ChevronRight}
-        title={t("Import Quantum-Resistant Seed")}
-        subtitle={t("From a hex seed, or a recovery export from tao.app or Taostats")}
+        title={t("Import Quantum-Resistant Account from Text")}
+        subtitle={t(
+          "Paste a recovery phrase, seed or recovery export from btcli, tao.app and others",
+        )}
         to="/accounts/add/quantum-seed"
       />
       <CtaButton

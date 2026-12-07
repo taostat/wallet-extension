@@ -132,6 +132,11 @@ export default interface MessageTypes {
     exportPw: string,
   ) => Promise<{ exportedJson: KeyringPair$Json }>
   accountExportQuantumRecovery: (address: string, password: string) => Promise<{ exported: string }>
+  accountExportQuantumJson: (
+    address: string,
+    password: string,
+    exportPw: string,
+  ) => Promise<{ exportedJson: KeyringPairs$Json }>
   accountAddSubstrateSecret: (options: RequestAddAccountSubstrateSecret) => Promise<string>
   taoAppBackupRead: (
     backup: string,

@@ -267,6 +267,7 @@ export interface AccountsMessages {
   "pri(accounts.forget)": [RequestAccountForget, boolean]
   "pri(accounts.export)": [RequestAccountExport, ResponseAccountExport]
   "pri(accounts.export.all)": [RequestAccountExportAll, ResponseAccountsExport]
+  "pri(accounts.export.quantumJson)": [RequestAccountExport, ResponseAccountsExport]
   "pri(accounts.export.quantumRecovery)": [
     RequestAccountExportQuantumRecovery,
     ResponseAccountExportQuantumRecovery,

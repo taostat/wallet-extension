@@ -1,4 +1,5 @@
-import { useTranslation } from "react-i18next"
+import { Trans, useTranslation } from "react-i18next"
+import { Link } from "react-router-dom"
 
 import { HeaderBlock } from "@taostats/components/HeaderBlock"
 import { Spacer } from "@taostats/components/Spacer"
@@ -13,10 +14,18 @@ const Content = () => {
   return (
     <>
       <HeaderBlock
-        title={t("Import a quantum-resistant account")}
-        text={t(
-          "From the 32-byte seed its keys come from, or a recovery export: what tao.app's Export seed, or Export recovery here, gives. An account imported from a seed has no recovery phrase: back up the seed.",
-        )}
+        title={t("Import a quantum-resistant account from text")}
+        text={
+          <Trans t={t}>
+            For secrets another wallet or tool gave you as plain text: a 24-word recovery phrase
+            (from btcli, for example), a 32-byte hex seed, or a recovery export from tao.app.
+            Exported the account from Taostats? Use{" "}
+            <Link to="/accounts/add/json" className="text-fg-brand hover:underline">
+              Import via JSON
+            </Link>{" "}
+            instead.
+          </Trans>
+        }
       />
       <Spacer small />
       <AccountAddQuantumRecoveryForm onSuccess={setAddress} />

@@ -112,6 +112,8 @@ export const api: MessageTypes = {
     messageService.sendMessage("pri(accounts.taoAppBackup.import)", { backup, password, ids }),
   accountExportQuantumRecovery: (address, password) =>
     messageService.sendMessage("pri(accounts.export.quantumRecovery)", { address, password }),
+  accountExportQuantumJson: (address, password, exportPw) =>
+    messageService.sendMessage("pri(accounts.export.quantumJson)", { address, password, exportPw }),
   accountExportAll: (password, exportPw) =>
     messageService.sendMessage("pri(accounts.export.all)", { password, exportPw }),
   accountTaostatsAppImport: (address, password, pin) =>

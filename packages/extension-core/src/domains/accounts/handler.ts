@@ -13,6 +13,7 @@ import {
   isMlDsaMnemonic,
   isQuantumCurve,
   KeypairCurve,
+  QuantumCurve,
 } from "@taostats-wallet/crypto"
 import {
   AccountKeypair,
@@ -296,26 +297,58 @@ export default class AccountsHandler extends ExtensionHandler {
 
     // quantum-resistant keys don't fit the pjs format: add them in a section of their own
     const quantumAccounts = accounts.filter(isAccountBittensorQuantum)
-    if (quantumAccounts.length) {
-      // secrets are encrypted with the session password hash, not the plaintext
-      const passwordHash = await this.stores.password.getPassword()
-      assert(passwordHash, "Unauthorised")
-
-      const entries: QuantumAccountsJsonEntry[] = []
-      for (const account of quantumAccounts)
-        entries.push({
-          address: account.address,
-          name: account.name,
-          curve: account.curve,
-          recovery: await this.getQuantumRecovery(account, passwordHash),
-        })
-
+    if (quantumAccounts.length)
       Object.assign(exportedJson, {
-        quantumAccounts: encryptQuantumAccountsJson(entries, exportPw),
+        quantumAccounts: await this.getQuantumAccountsJson(quantumAccounts, exportPw),
       })
-    }
 
     return { exportedJson }
+  }
+
+  /**
+   * One quantum-resistant account as a password-protected file: the "export all" format holding
+   * just this account, so it imports through Import via JSON with its name.
+   */
+  private async accountExportQuantumJson({
+    address,
+    password,
+    exportPw,
+  }: RequestAccountExport): Promise<ResponseAccountsExport> {
+    await this.stores.password.checkPassword(password)
+
+    const account = await keyringStore.getAccount(address)
+    assert(isAccountBittensorQuantum(account), "Not a quantum-resistant account")
+
+    walletAnalytics.capture("account export", { type: account.curve, mode: "json" })
+
+    // an empty pjs batch, which also lets the file's password be checked the usual way
+    const exportedJson = objectSpread(
+      {},
+      jsonEncrypt(stringToU8a(JSON.stringify([])), ["batch-pkcs8"], exportPw),
+      { accounts: [], quantumAccounts: await this.getQuantumAccountsJson([account], exportPw) },
+    ) as KeyringPairs$Json
+
+    return { exportedJson }
+  }
+
+  private async getQuantumAccountsJson(
+    accounts: (AccountKeypair & { curve: QuantumCurve })[],
+    exportPw: string,
+  ) {
+    // secrets are encrypted with the session password hash, not the plaintext
+    const passwordHash = await this.stores.password.getPassword()
+    assert(passwordHash, "Unauthorised")
+
+    const entries: QuantumAccountsJsonEntry[] = []
+    for (const account of accounts)
+      entries.push({
+        address: account.address,
+        name: account.name,
+        curve: account.curve,
+        recovery: await this.getQuantumRecovery(account, passwordHash),
+      })
+
+    return encryptQuantumAccountsJson(entries, exportPw)
   }
 
   private async accountExternalSetIsPortfolio({
@@ -633,6 +666,8 @@ export default class AccountsHandler extends ExtensionHandler {
         return this.accountForget(request as RequestAccountForget)
       case "pri(accounts.export)":
         return this.accountExport(request as RequestAccountExport)
+      case "pri(accounts.export.quantumJson)":
+        return this.accountExportQuantumJson(request as RequestAccountExport)
       case "pri(accounts.export.quantumRecovery)":
         return this.accountExportQuantumRecovery(request as RequestAccountExportQuantumRecovery)
       case "pri(accounts.export.all)":

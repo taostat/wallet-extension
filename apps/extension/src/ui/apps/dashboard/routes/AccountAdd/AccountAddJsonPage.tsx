@@ -14,7 +14,9 @@ const Content = () => {
     <>
       <HeaderBlock
         title={t("Import via JSON")}
-        text={t("Please choose the json file you exported from Taostats")}
+        text={t(
+          "Choose a file exported from Taostats, of one account or all of them. You'll need the password it was exported with.",
+        )}
       />
       <Spacer />
       <AccountAddJson onSuccess={setAddress} />

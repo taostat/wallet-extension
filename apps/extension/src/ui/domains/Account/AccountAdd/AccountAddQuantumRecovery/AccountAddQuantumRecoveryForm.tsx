@@ -118,12 +118,15 @@ export const AccountAddQuantumRecoveryForm: FC<AccountAddPageProps> = ({ onSucce
           to bring them all at once.
         </Trans>
       </p>
-      <FormFieldContainer label={t("Seed or recovery export")} error={input.trim() ? error : null}>
+      <FormFieldContainer
+        label={t("Recovery phrase, seed or recovery export")}
+        error={input.trim() ? error : null}
+      >
         <FormFieldTextarea
           value={input}
           onChange={(event) => setInput(event.target.value)}
           placeholder={t(
-            "Paste a 32-byte hex seed (0x…), a recovery export from tao.app or Taostats, or a 24-word recovery phrase",
+            "A 24-word recovery phrase, a 32-byte hex seed (0x…), or a recovery export from tao.app",
           )}
           rows={5}
           spellCheck={false}
