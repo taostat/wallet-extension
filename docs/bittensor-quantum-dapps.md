@@ -2,6 +2,8 @@
 
 How the wallet exposes Bittensor's quantum-resistant accounts (ML-DSA-65, Falcon-512, Falcon-1024) to dApps, why it works this way, and what a dApp has to do to support them.
 
+For step-by-step instructions with complete code, to hand to a coding agent: [bittensor-quantum-dapps-agent-guide.md](./bittensor-quantum-dapps-agent-guide.md).
+
 Decided 2026-12-04. Tracked in taostat/wallet-extension#19 (task 5, "dApp signer API").
 
 ## The problem
@@ -83,7 +85,7 @@ const accounts = await injected.accounts.get()
 
 - **`@polkadot/extension-dapp`:** `web3Accounts()` keeps `type`, so `isQuantumResistant(account)` works on its result. Don't pass an `accountType` filter that leaves these types out. `accountMode` is dropped; read it from `injected.accounts.get()` if you need it.
 - **polkadot.js keyring:** don't pass these accounts to `keyring.addFromAddress`. It doesn't know their type.
-- **polkadot-api:** use `getTxCreatorFromPjs` (`@polkadot-api/pjs-signer`) directly instead of `connectInjectedExtension`, which drops these accounts. See below.
+- **polkadot-api:** use `getPolkadotSignerFromPjs` (`@polkadot-api/pjs-signer`) directly instead of `connectInjectedExtension`, which drops these accounts. See below.
 
 ### 2. Sign and track transactions
 
@@ -117,16 +119,14 @@ await api.rpc.author.submitAndWatchExtrinsic(bytes, (status) => {
 **polkadot-api.** It already asks for the signed transaction, broadcasts it and follows it by its own hash. Only the account list needs changing:
 
 ```js
-import { getTxCreatorFromPjs } from "@polkadot-api/pjs-signer"
+import { getPolkadotSignerFromPjs } from "@polkadot-api/pjs-signer"
 
-const signer = getTxCreatorFromPjs(
+const signer = getPolkadotSignerFromPjs(
   account.address,
   injected.signer.signPayload,
   injected.signer.signRaw,
 )
 ```
-
-Don't pass the account's `type` to `getTxCreatorFromPjs`: it uses the type only to estimate fees with a dummy signature, and doesn't know these types.
 
 - Sending `withSignedTransaction: true` for every account is harmless: ordinary accounts return a signed transaction too.
 - Quantum-resistant accounts work on Bittensor mainnet and testnet only. Other networks are refused.
