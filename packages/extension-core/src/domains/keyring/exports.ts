@@ -18,5 +18,4 @@ export {
   getAccountQuantumProfile,
   isAccountNotContact,
   getAccountGenesisHash,
-  getAccountSignetUrl,
 } from "@taostats-wallet/keyring"

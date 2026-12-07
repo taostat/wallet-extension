@@ -22,7 +22,7 @@ import { useNewFolderModal } from "@ui/domains/Account/NewFolderModal"
 import { PortfolioToolbarButton } from "@ui/domains/Portfolio/PortfolioToolbarButton"
 import { IS_POPUP } from "@ui/util/constants"
 
-import { ExportAllAccountsModal, useExportAllAccountsModal } from "../ExportAllAccountsModal"
+import { useExportAccountsModal } from "../ExportAccountsModal"
 import { useManageAccounts } from "./ManageAccountsProvider"
 
 export const ManageAccountsToolbar: FC<{
@@ -95,31 +95,28 @@ const ToolbarButton: FC<{
 const AccountsContextMenu = () => {
   const { t } = useTranslation()
 
-  const { isOpenExportAll, canExportAll, openExportAll, closeExportAll } =
-    useExportAllAccountsModal()
+  const { canExport, open: openExport } = useExportAccountsModal()
+  const openExportAll = useCallback(() => openExport(), [openExport])
 
-  if (!canExportAll) return null
+  if (!canExport) return null
 
   return (
-    <>
-      <ContextMenu placement="bottom-end">
-        <Tooltip placement="bottom-end">
-          <TooltipTrigger asChild>
-            <ContextMenuTrigger asChild>
-              <PortfolioToolbarButton
-                className={classNames("size-[36px]", !IS_POPUP && "@2xl:size-[44px]")}
-              >
-                <DotsHorizontal />
-              </PortfolioToolbarButton>
-            </ContextMenuTrigger>
-          </TooltipTrigger>
-          <TooltipContent>{t("More")}</TooltipContent>
-        </Tooltip>
-        <ContextMenuContent>
-          <ContextMenuItem onClick={openExportAll}>{t("Export all as JSON")}</ContextMenuItem>
-        </ContextMenuContent>
-      </ContextMenu>
-      <ExportAllAccountsModal isOpen={isOpenExportAll} onClose={closeExportAll} />
-    </>
+    <ContextMenu placement="bottom-end">
+      <Tooltip placement="bottom-end">
+        <TooltipTrigger asChild>
+          <ContextMenuTrigger asChild>
+            <PortfolioToolbarButton
+              className={classNames("size-[36px]", !IS_POPUP && "@2xl:size-[44px]")}
+            >
+              <DotsHorizontal />
+            </PortfolioToolbarButton>
+          </ContextMenuTrigger>
+        </TooltipTrigger>
+        <TooltipContent>{t("More")}</TooltipContent>
+      </Tooltip>
+      <ContextMenuContent>
+        <ContextMenuItem onClick={openExportAll}>{t("Export accounts as JSON")}</ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
   )
 }

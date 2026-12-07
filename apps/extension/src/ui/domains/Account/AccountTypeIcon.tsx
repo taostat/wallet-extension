@@ -1,11 +1,11 @@
 import { isRotatingQuantumCurve } from "@taostats-wallet/crypto"
-import { PolkadotVaultIcon, SignetIcon, UsbIcon } from "@taostats-wallet/icons"
+import { PolkadotVaultIcon, UsbIcon } from "@taostats-wallet/icons"
 import { classNames } from "@taostats-wallet/util"
 import { Atom01 } from "@untitledui/icons/Atom01"
 import { Eye } from "@untitledui/icons/Eye"
 import { Link01 } from "@untitledui/icons/Link01"
 import { Users01 } from "@untitledui/icons/Users01"
-import { Account, getAccountSignetUrl, isAccountBittensorQuantum } from "extension-core"
+import { Account, isAccountBittensorQuantum } from "extension-core"
 import { FC, useMemo } from "react"
 import { useTranslation } from "react-i18next"
 import { Tooltip, TooltipContent, TooltipTrigger } from "taostats-ui"
@@ -37,10 +37,6 @@ export const AccountTypeIcon: FC<AccountTypeIconProps> = ({ account, showLinked,
     if (type === "polkadot-vault") return [PolkadotVaultIcon, t("Polkadot Vault account")]
     if (type === "watch-only") return [Eye, t("Watched account")]
     if (type === "contact") return [Users01, t("Contact")]
-    if (type === "signet") {
-      const signetUrl = getAccountSignetUrl(account)
-      return [SignetIcon, t(`Signet Vault${signetUrl !== undefined ? `: ${signetUrl}` : ""}`)]
-    }
 
     return [undefined, undefined]
   }, [account, showLinked, t])

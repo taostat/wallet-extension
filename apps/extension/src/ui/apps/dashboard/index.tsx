@@ -19,8 +19,6 @@ import { AccountAddJsonPage } from "./routes/AccountAdd/AccountAddJsonPage"
 import { AccountAddLedgerDashboardWizard } from "./routes/AccountAdd/AccountAddLedgerWizard"
 import { AccountAddMnemonicDashboardWizard } from "./routes/AccountAdd/AccountAddMnemonicWizard"
 import { AccountAddQrDashboardWizard } from "./routes/AccountAdd/AccountAddQrWizard"
-import { AccountAddQuantumRecoveryPage } from "./routes/AccountAdd/AccountAddQuantumRecoveryPage"
-import { AccountAddSignetDashboardWizard } from "./routes/AccountAdd/AccountAddSignetWizard"
 import { AccountAddSubstrateSecretPage } from "./routes/AccountAdd/AccountAddSubstrateSecretPage"
 import { AccountAddTaoAppBackupPage } from "./routes/AccountAdd/AccountAddTaoAppBackupPage"
 import { AccountAddWatchedPage } from "./routes/AccountAdd/AccountAddWatchedPage"
@@ -41,7 +39,6 @@ const DashboardInner = () => {
             <Route index element={<AccountAddMenu />} />
             <Route path="derived" element={<AccountAddDerivedPage />} />
             <Route path="json" element={<AccountAddJsonPage />} />
-            <Route path="quantum-seed" element={<AccountAddQuantumRecoveryPage />} />
             <Route path="tao-app" element={<AccountAddTaoAppBackupPage />} />
             <Route path="pk" element={<AccountAddSubstrateSecretPage />} />
             <Route path="mnemonic/*" element={<AccountAddMnemonicDashboardWizard />} />
@@ -49,7 +46,6 @@ const DashboardInner = () => {
             <Route path="qr/*" element={<AccountAddQrDashboardWizard />} />
             <Route path="watched" element={<AccountAddWatchedPage />} />
             <Route path="dcent/*" element={<AccountAddDcentDashboardWizard />} />
-            <Route path="signet/*" element={<AccountAddSignetDashboardWizard />} />
             <Route path="*" element={<Navigate to="/accounts/add" replace />} />
           </Route>
           <Route path="" element={<NavigateWithQuery url="/portfolio" replace />} />

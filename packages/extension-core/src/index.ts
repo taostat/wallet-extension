@@ -21,6 +21,7 @@ export {
 
 export * from "./domains/accounts/helpers.catalog"
 export * from "./domains/accounts/quantumRecovery"
+export * from "./domains/accounts/quantumAccountsJson"
 export type { TaoAppBackupAccount, TaoAppSkipReason } from "./domains/accounts/taoAppBackup"
 export type { SubstrateSecretCurve } from "./domains/accounts/substrateSecret"
 export {

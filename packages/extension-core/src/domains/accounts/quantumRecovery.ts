@@ -32,11 +32,16 @@ const EXPORT_TYPES = Object.fromEntries(
   Object.entries(EXPORT_CURVES).map(([type, curve]) => [curve, type]),
 ) as Record<QuantumCurve, string>
 
-/** A recovery export, as tao.app reads and writes them: the account type with its seed or phrase */
-export const formatQuantumRecoveryExport = (curve: QuantumCurve, recovery: QuantumRecovery) => {
+export type QuantumRecoveryExport = { cryptoType: string; recovery: QuantumRecovery }
+
+/** A recovery export as an object, before it is written out as JSON */
+export const toQuantumRecoveryExport = (
+  curve: QuantumCurve,
+  recovery: QuantumRecovery,
+): QuantumRecoveryExport => {
   const cryptoType = EXPORT_TYPES[curve]
   if (!cryptoType) throw new Error("Not a quantum-resistant account type")
-  return JSON.stringify({ cryptoType, recovery }, null, 2)
+  return { cryptoType, recovery }
 }
 
 const HASHED_EXPORT_TYPES = ["sr25519-hashed", "ed25519-hashed"]

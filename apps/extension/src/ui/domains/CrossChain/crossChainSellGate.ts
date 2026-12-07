@@ -48,7 +48,7 @@ export const useIsCrossChainSellEnabled = () => {
 
 /**
  * Whether `account` can sell: a local keypair with an SS58 address, the accounts
- * `useCrossChainSigner` makes a signer for (no Ledger, Vault, Signet or watched account).
+ * `useCrossChainSigner` makes a signer for (no Ledger, Vault or watched account).
  *
  * Not quantum-resistant accounts, for now: a sell signs first and then submits the signature, and
  * their transaction can't be rebuilt from a signature (their proof is in the signer field).

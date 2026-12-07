@@ -54,12 +54,6 @@ export type AccountPolkadotVault = AccountBase & {
   genesisHash: `0x${string}` | null
 }
 
-export type AccountSignet = AccountBase & {
-  type: "signet"
-  genesisHash: `0x${string}`
-  url: string
-}
-
 // Idea: dynamically derived account
 // export type AccountHdSingle = AccountBase & {
 //   type: "hd-single";
@@ -87,6 +81,5 @@ export type Account =
   | AccountLedgerPolkadot
   | AccountLedgerSolana
   | AccountPolkadotVault
-  | AccountSignet
 
 export type AccountType = Account["type"]

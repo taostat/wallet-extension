@@ -49,7 +49,7 @@ function NewAccountMethodButtons() {
         iconLeft={Atom01}
         iconRight={ChevronRight}
         title={t("New Quantum-Resistant Account")}
-        subtitle={t("Signs with ML-DSA or Falcon. Bittensor only, higher fees")}
+        subtitle={t("Signs with ML-DSA or Falcon")}
         to="/accounts/add/derived?platform=polkadot&curve=bittensor-mldsa65"
       />
       <CtaButton
@@ -63,29 +63,24 @@ function NewAccountMethodButtons() {
         iconLeft={Key01}
         iconRight={ChevronRight}
         title={t("Import via Private Key")}
-        subtitle={t("A hex seed or secret key, sr25519 or ed25519")}
+        subtitle={t("A hex seed or secret key, quantum-resistant seeds included")}
         to="/accounts/add/pk"
       />
       <CtaButton
         iconLeft={FilePlus01}
         iconRight={ChevronRight}
         title={t("Import via JSON")}
-        subtitle={t("Import your Taostats Wallet file")}
+        subtitle={t("A password-protected file exported from Taostats")}
         to="/accounts/add/json"
       />
       <CtaButton
         iconLeft={Upload01}
         iconRight={ChevronRight}
         title={t("Import from tao.app")}
-        subtitle={t("Moving from tao.app? Bring your accounts with its backup file")}
+        subtitle={t(
+          "Moving from tao.app? Bring your accounts with its backup file or a recovery export",
+        )}
         to="/accounts/add/tao-app"
-      />
-      <CtaButton
-        iconLeft={Atom01}
-        iconRight={ChevronRight}
-        title={t("Import Quantum-Resistant Seed")}
-        subtitle={t("From a hex seed, or a recovery export from tao.app or Taostats")}
-        to="/accounts/add/quantum-seed"
       />
       <CtaButton
         iconLeft={Eye}

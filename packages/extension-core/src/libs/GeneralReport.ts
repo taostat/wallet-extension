@@ -144,7 +144,6 @@ async function getGeneralReport({
     ledger: 0,
     dcent: 0,
     watched: 0,
-    signet: 0,
   }
   for (const account of accounts) {
     const origin = getLegacyAccountOrigin(account)
@@ -298,8 +297,6 @@ const getLegacyAccountOrigin = (account: Account): LegacyAccountOrigin => {
       return LegacyAccountOrigin.Qr
     case "watch-only":
       return LegacyAccountOrigin.Watched
-    case "signet":
-      return LegacyAccountOrigin.Signet
     default:
       return account.type as LegacyAccountOrigin
   }

@@ -255,6 +255,29 @@ describe("keyring", () => {
 
     expect(base58.encode(originalSecret)).toEqual(base58.encode(restoredSecret))
   })
+
+  it("drops stored Signet vault accounts on load, keeping everything else", async () => {
+    const stored = keyring.toJson()
+    const signet = {
+      type: "signet",
+      address: "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+      name: "Old vault",
+      genesisHash: "0xdeadbeef",
+      url: "https://example.com",
+      createdAt: 0,
+    }
+    const data = { ...stored, accounts: [...stored.accounts, signet] } as typeof stored
+
+    const restored = Keyring.load(data)
+
+    expect(restored.getAccount(signet.address)).toBeNull()
+    expect(restored.getAccounts().some((a) => (a.type as string) === "signet")).toBe(false)
+    expect(JSON.stringify(restored.getAccounts())).toEqual(JSON.stringify(keyring.getAccounts()))
+    // the dropped account doesn't come back when the keyring is saved again
+    expect(restored.toJson().accounts).toHaveLength(stored.accounts.length)
+    // secrets of the remaining accounts still decrypt
+    expect(await restored.getMnemonicText(mnemonicId, VALID_PASSWORD)).toEqual(MNEMONIC.mnemonic)
+  })
 })
 
 const testAddFromSecret = async (curve: KeypairCurve, derivationPath: string) => {

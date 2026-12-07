@@ -188,18 +188,6 @@ const executeMigrationFromPjsKeyring = async (password: string, reset = false) =
             break
           }
 
-          case LegacyAccountOrigin.Signet: {
-            await keyringStore.addAccountExternal({
-              type: "signet",
-              address: oldPair.address,
-              name: oldPair.meta.name ?? `Signet ${oldPair.address}`,
-              url: oldPair.meta.signetUrl as string,
-              genesisHash: oldPair.meta.genesisHash as HexString,
-            })
-
-            break
-          }
-
           case LegacyAccountOrigin.Watched:
           case LegacyAccountOrigin.Dcent: {
             await keyringStore.addAccountExternal({

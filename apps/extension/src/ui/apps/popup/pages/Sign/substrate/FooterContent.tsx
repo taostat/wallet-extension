@@ -13,7 +13,6 @@ import { QrSubstrate } from "@ui/domains/Sign/Qr/QrSubstrate"
 import { SignAlertMessage } from "@ui/domains/Sign/SignAlertMessage"
 import { SignHardwareSubstrate } from "@ui/domains/Sign/SignHardwareSubstrate"
 import { usePolkadotSigningRequest } from "@ui/domains/Sign/SignRequestContext"
-import { SignSignetSubstrate } from "@ui/domains/Sign/SignSignetSubstrate"
 import { getMultiLocationTokenId } from "@ui/domains/Sign/Substrate/util/getMultiLocationTokenId"
 import { useBalancesByParams } from "@ui/hooks/useBalancesByParams"
 import { useTokensMap } from "@ui/state"
@@ -30,7 +29,6 @@ export const FooterContent = ({ isTransaction = false }: { isTransaction?: boole
     chain,
     approveHardware,
     approveQr,
-    approveSignet,
     status,
     registry,
     shortMetadata,
@@ -82,15 +80,6 @@ export const FooterContent = ({ isTransaction = false }: { isTransaction?: boole
                   containerId="main"
                 />
               </Suspense>
-            )
-          case "signet":
-            return (
-              <SignSignetSubstrate
-                account={account}
-                payload={payload}
-                onApprove={approveSignet}
-                onCancel={reject}
-              />
             )
           case "keypair":
           case "watch-only":

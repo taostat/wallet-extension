@@ -51,13 +51,7 @@ export const [useAccountByAddress, getAccountByAddress$] = bind(
     ),
 )
 
-export type AccountCategory =
-  | "all"
-  | "watched"
-  | "owned"
-  | "portfolio"
-  | "signet"
-  | "all-except-contacts"
+export type AccountCategory = "all" | "watched" | "owned" | "portfolio" | "all-except-contacts"
 
 export const [useAccounts, getAccountsByCategory$] = bind(
   (category: AccountCategory = "all-except-contacts") =>
@@ -70,8 +64,6 @@ export const [useAccounts, getAccountsByCategory$] = bind(
             return accounts.filter((acc) => isAccountOfType(acc, "watch-only"))
           case "owned":
             return accounts.filter(isAccountOwned)
-          case "signet":
-            return accounts.filter((acc) => isAccountOfType(acc, "signet"))
           case "all-except-contacts":
             return accounts.filter(isAccountNotContact)
           case "all":

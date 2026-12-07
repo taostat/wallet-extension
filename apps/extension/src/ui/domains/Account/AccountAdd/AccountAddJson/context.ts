@@ -6,7 +6,13 @@ import { base64Decode, decodeAddress, encodeAddress, jsonDecrypt } from "@polkad
 import { EncryptedJson, KeypairType } from "@polkadot/util-crypto/types"
 import { Address, Balances } from "@taostats-wallet/balances"
 import { encodeAnyAddress, isAddressEqual, normalizeAddress } from "@taostats-wallet/crypto"
-import { Account, LegacyAccountOrigin } from "extension-core"
+import {
+  Account,
+  decryptQuantumAccountsJson,
+  getQuantumAccountsJson,
+  LegacyAccountOrigin,
+  QuantumAccountsJsonEntry,
+} from "extension-core"
 import { log } from "extension-shared"
 import { useCallback, useEffect, useMemo, useState } from "react"
 
@@ -20,7 +26,8 @@ export type JsonImportAccount = {
   address: string
   name: string
   genesisHash?: `0x${string}`
-  origin: LegacyAccountOrigin
+  /** absent for quantum-resistant accounts, which polkadot.js never had */
+  origin?: LegacyAccountOrigin
   selected: boolean
   isLocked: boolean
   isPrivateKeyAvailable: boolean
@@ -55,11 +62,14 @@ const createPairFromJson = ({ encoded, encoding, address, meta }: KeyringPair$Js
   )
 }
 
-const useAccountsBalances = (pairs: KeyringPair[] = []) => {
+const useAccountsBalances = (
+  pairs: KeyringPair[] = [],
+  quantumAccounts: QuantumAccountsJsonEntry[] = [],
+) => {
   // start fetching balances only once all accounts are loaded to prevent recreating subscription 5 times
   const accounts = useMemo<Account[]>(
-    () =>
-      pairs.map(
+    () => [
+      ...pairs.map(
         (p): Account => ({
           type: "keypair",
           address: p.address,
@@ -68,7 +78,17 @@ const useAccountsBalances = (pairs: KeyringPair[] = []) => {
           createdAt: Date.now(),
         }),
       ),
-    [pairs],
+      ...quantumAccounts.map(
+        (q): Account => ({
+          type: "keypair",
+          address: q.address,
+          curve: q.curve,
+          name: q.name,
+          createdAt: Date.now(),
+        }),
+      ),
+    ],
+    [pairs, quantumAccounts],
   )
   const allBalances = useAccountImportBalances(accounts)
 
@@ -99,11 +119,17 @@ const useJsonAccountImportProvider = () => {
 
   // warning : array of mutable objects
   const [pairs, setPairs] = useState<KeyringPair[]>()
+  // the file's quantum-resistant accounts, with their recovery secrets
+  const [quantumAccounts, setQuantumAccounts] = useState<QuantumAccountsJsonEntry[]>()
 
   useEffect(() => {
     setSelectedAccounts([])
     setPairs(undefined)
+    setQuantumAccounts(undefined)
   }, [json])
+
+  // don't keep recovery secrets around once the import screen is gone
+  useEffect(() => () => setQuantumAccounts(undefined), [])
 
   const file = useMemo<UnknownAccountJsonFile | undefined>(() => {
     if (!json) return undefined
@@ -126,6 +152,9 @@ const useJsonAccountImportProvider = () => {
     async (password: string) => {
       if (!file) return
 
+      let quantumEntries: QuantumAccountsJsonEntry[] | undefined
+      let multiPairs: KeyringPair[] | undefined
+
       // hangs UI, do asynchronously
       await new Promise<void>((resolve, reject) => {
         setTimeout(() => {
@@ -147,7 +176,11 @@ const useJsonAccountImportProvider = () => {
               const accounts = JSON.parse(u8aToString(data)) as KeyringPair$Json[]
               const pairs = accounts.map(createPairFromJson)
 
-              setPairs(pairs)
+              // a Taostats export may also hold quantum-resistant accounts, with the same password
+              const quantumJson = getQuantumAccountsJson(file.content)
+              if (quantumJson) quantumEntries = decryptQuantumAccountsJson(quantumJson, password)
+
+              multiPairs = pairs
             } else throw new Error("Invalid file type")
 
             resolve()
@@ -156,17 +189,36 @@ const useJsonAccountImportProvider = () => {
           }
         }, 1)
       })
+
+      if (quantumEntries?.length) {
+        // list each account under the address its secret gives, not the one the file claims
+        const entries = await Promise.all(
+          quantumEntries.map(async (entry) => ({
+            ...entry,
+            address: normalizeAddress(
+              await api.addressLookup({
+                type: "quantumRecovery",
+                recovery: entry.recovery,
+                curve: entry.curve,
+              }),
+            ),
+          })),
+        )
+        setQuantumAccounts(entries)
+      }
+      // only list the file once every account in it could be read
+      if (multiPairs) setPairs(multiPairs)
     },
     [existingAccounts, file],
   )
 
   const chains = useNetworks({ platform: "polkadot" })
-  const accountBalances = useAccountsBalances(pairs)
+  const accountBalances = useAccountsBalances(pairs, quantumAccounts)
 
   const accounts = useMemo<JsonImportAccount[] | undefined>(() => {
     if (!pairs) return undefined
 
-    const result = pairs.map((pair) => {
+    const result: JsonImportAccount[] = pairs.map((pair) => {
       const chain = pair.meta.genesisHash
         ? chains.find((c) => c.genesisHash === pair.meta.genesisHash)
         : undefined
@@ -194,8 +246,29 @@ const useJsonAccountImportProvider = () => {
       }
     })
 
+    for (const quantum of quantumAccounts ?? []) {
+      const isExisting = existingAccounts.some((a) => isAddressEqual(a.address, quantum.address))
+      const { balances, isLoading } = accountBalances[quantum.address] ?? {
+        balances: new Balances([]),
+        isLoading: true,
+      }
+
+      result.push({
+        id: quantum.address,
+        address: quantum.address,
+        name: quantum.name,
+        genesisHash: undefined,
+        isExisting,
+        selected: !isExisting && selectedAccounts.includes(quantum.address),
+        isLocked: false,
+        isPrivateKeyAvailable: true,
+        balances,
+        isLoading,
+      })
+    }
+
     return result
-  }, [accountBalances, chains, existingAccounts, pairs, selectedAccounts])
+  }, [accountBalances, chains, existingAccounts, pairs, quantumAccounts, selectedAccounts])
 
   const selectNone = useCallback(() => {
     setSelectedAccounts([])
@@ -267,29 +340,40 @@ const useJsonAccountImportProvider = () => {
   const canImport = useMemo<boolean>(() => {
     if (!pairs || !selectedAccounts.length) return false
     for (const address of selectedAccounts) {
+      if (quantumAccounts?.some((q) => q.address === address)) continue
       const pair = pairs.find((p) => p.address === address)
       if (!pair || pair.meta.isExternal || pair.isLocked) return false
     }
     return true
-  }, [pairs, selectedAccounts])
+  }, [pairs, quantumAccounts, selectedAccounts])
 
-  const importAccounts = useCallback(() => {
+  const importAccounts = useCallback(async () => {
     assert(selectedAccounts.length, "No accounts selected")
     assert(pairs, "Pairs unavailable")
 
-    const pairsToImport = selectedAccounts.map(
-      (address) => pairs.find((p) => p.address === address) as KeyringPair,
+    const quantumToImport = (quantumAccounts ?? []).filter((q) =>
+      selectedAccounts.includes(q.address),
     )
+    const pairsToImport = selectedAccounts
+      .filter((address) => !quantumToImport.some((q) => q.address === address))
+      .map((address) => pairs.find((p) => p.address === address) as KeyringPair)
     for (const pair of pairsToImport) {
       assert(pair, "Pair not found")
       assert(!pair.meta.isExternal, "Cannot import external account")
       assert(!pair.isLocked, "Account is locked")
     }
 
-    const unlockedPairs = pairsToImport.map((p) => p.toJson())
+    // a file without quantum-resistant accounts imports exactly as before
+    if (!quantumToImport.length)
+      return api.accountCreateFromJson(pairsToImport.map((p) => p.toJson()))
 
-    return api.accountCreateFromJson(unlockedPairs)
-  }, [pairs, selectedAccounts])
+    const addresses = pairsToImport.length
+      ? await api.accountCreateFromJson(pairsToImport.map((p) => p.toJson()))
+      : []
+    for (const { name, recovery, curve } of quantumToImport)
+      addresses.push(await api.accountAddQuantumRecovery({ name, recovery, curve }))
+    return addresses
+  }, [pairs, quantumAccounts, selectedAccounts])
 
   return {
     accounts,

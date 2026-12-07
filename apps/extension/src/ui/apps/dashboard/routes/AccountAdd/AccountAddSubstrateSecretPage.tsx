@@ -15,7 +15,7 @@ const Content = () => {
       <HeaderBlock
         title={t("Import via Private Key")}
         text={t(
-          "For an account with no recovery phrase, such as one tao.app's Export seed gives as a hex key. An account imported from a key has no recovery phrase: back up the key.",
+          "Have a private key instead of a recovery phrase? Paste it here as a 32-byte hex seed (0x…), as other wallets' key exports give, or a 64-byte sr25519 secret key. Taostats can't show a recovery phrase for an account imported this way, so keep the key backed up.",
         )}
       />
       <Spacer small />

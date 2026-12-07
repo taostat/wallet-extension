@@ -66,7 +66,10 @@ export class Keyring {
       if (account.type === "ledger-polkadot" && !account.curve) account.curve = "ed25519"
     }
 
-    return new Keyring(data)
+    // Signet vault accounts are no longer supported. They hold no keys, so drop them.
+    const accounts = data.accounts.filter((account) => (account.type as string) !== "signet")
+
+    return new Keyring({ ...data, accounts })
   }
 
   private async checkPassword(password: string, reset = false) {

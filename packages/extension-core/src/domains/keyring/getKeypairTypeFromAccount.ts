@@ -17,7 +17,6 @@ export const getAccountKeypairType = (account: Account): KeypairType => {
       return "ed25519"
     case "polkadot-vault":
       return "sr25519" // can be either sr25519 or ed25519, but sr25519 by default
-    case "signet":
     case "contact":
     case "watch-only":
       // it is not possible to determine the curve of a polkadot address, assume sr25519

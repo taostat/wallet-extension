@@ -82,14 +82,6 @@ type AccountJsonDcentOwnProperties = {
 /** @deprecated */
 export type AccountJsonDcent = AccountJson & AccountJsonDcentOwnProperties
 
-/** @deprecated */
-type AccountJsonSignetOwnProperties = {
-  signetUrl: string
-}
-
-/** @deprecated */
-export type AccountJsonSignet = AccountJson & AccountJsonSignetOwnProperties
-
 export type IdenticonType = "polkadot-identicon"
 
 export const AccountImportSources = {
@@ -108,7 +100,6 @@ export enum LegacyAccountOrigin {
   Ledger = "LEDGER",
   Dcent = "DCENT",
   Watched = "WATCHED",
-  Signet = "SIGNET",
 }
 
 /** @deprecated */
@@ -151,25 +142,11 @@ export interface RequestAccountForget {
   address: string
 }
 
-export interface RequestAccountExport {
-  address: string
-  password: string
-  exportPw: string
-}
-
-export interface RequestAccountExportQuantumRecovery {
-  address: string
-  password: string
-}
-
-export interface ResponseAccountExportQuantumRecovery {
-  /** a recovery export: the account type with its recovery phrase, or its seed if it has none */
-  exported: string
-}
-
 export interface RequestAccountExportAll {
   password: string
   exportPw: string
+  /** only these accounts; all of them if left out */
+  addresses?: string[]
 }
 
 export interface RequestAccountTaostatsAppImport {
@@ -274,12 +251,7 @@ export interface AccountsMessages {
   "pri(accounts.taoAppBackup.import)": [RequestTaoAppBackupImport, string[]]
   "pri(accounts.create.json)": [RequestAccountCreateFromJson, string[]] // TODO use add.keypair instead
   "pri(accounts.forget)": [RequestAccountForget, boolean]
-  "pri(accounts.export)": [RequestAccountExport, ResponseAccountExport]
   "pri(accounts.export.all)": [RequestAccountExportAll, ResponseAccountsExport]
-  "pri(accounts.export.quantumRecovery)": [
-    RequestAccountExportQuantumRecovery,
-    ResponseAccountExportQuantumRecovery,
-  ]
   "pri(accounts.taostatsAppImport)": [
     RequestAccountTaostatsAppImport,
     ResponseAccountTaostatsAppImport,

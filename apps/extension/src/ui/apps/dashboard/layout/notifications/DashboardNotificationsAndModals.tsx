@@ -1,10 +1,10 @@
 import { Suspense, useEffect, useState } from "react"
 
 import { SuspenseTracker } from "@taostats/components/SuspenseTracker"
-import { AccountExportModal } from "@ui/domains/Account/AccountExportModal"
 import { AccountRemoveModal } from "@ui/domains/Account/AccountRemoveModal"
 import { AccountRenameModal } from "@ui/domains/Account/AccountRenameModal"
 import { BittensorRegisterModal } from "@ui/domains/Account/BittensorRegistration/BittensorRegisterModal"
+import { ExportAccountsModal } from "@ui/domains/Account/ExportAccountsModal"
 import { CopyAddressModal } from "@ui/domains/CopyAddress"
 import { CrossChainOrderTrackers } from "@ui/domains/CrossChain/CrossChainOrderTrackers"
 import { CrossChainSellModal } from "@ui/domains/CrossChain/CrossChainSellModal"
@@ -41,7 +41,7 @@ export const DashboardNotificationsAndModals = () => {
       {/* this actually needs renders in place at the bottom of the page */}
       <DashboardNotifications />
       {/* below components can be rendered from anywhere */}
-      <AccountExportModal />
+      <ExportAccountsModal />
       <AccountRemoveModal />
       <AccountRenameModal />
       <StakeModal />

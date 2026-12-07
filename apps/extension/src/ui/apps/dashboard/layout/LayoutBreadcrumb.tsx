@@ -47,12 +47,6 @@ const useBreadcrumbItems = (): Partial<Record<string, BreadcrumbItemProps[]>> =>
         accountsAdd("new"),
         { label: t("Private Key"), to: "/accounts/add/pk" },
       ],
-      "/accounts/add/quantum-seed": [
-        settings,
-        accounts,
-        accountsAdd("new"),
-        { label: t("Quantum-Resistant Seed"), to: "/accounts/add/quantum-seed" },
-      ],
       "/accounts/add/tao-app": [
         settings,
         accounts,
@@ -76,12 +70,6 @@ const useBreadcrumbItems = (): Partial<Record<string, BreadcrumbItemProps[]>> =>
         accounts,
         accountsAdd("connect"),
         { label: t("Polkadot Vault"), to: "/accounts/add/qr" },
-      ],
-      "/accounts/add/signet": [
-        settings,
-        accounts,
-        accountsAdd("connect"),
-        { label: t("Signet Vault"), to: "/accounts/add/signet" },
       ],
       "/accounts/add/watched": [
         settings,

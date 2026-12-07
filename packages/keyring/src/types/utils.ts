@@ -43,7 +43,6 @@ const ACCOUNT_TYPES_EXTERNAL = [
   "ledger-polkadot",
   "ledger-solana",
   "polkadot-vault",
-  "signet",
 ] as const
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -70,7 +69,6 @@ const ACCOUNT_TYPES_PLATFORM_POLKADOT = [
   "keypair",
   "ledger-polkadot",
   "polkadot-vault",
-  "signet",
 ] as const
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -80,7 +78,6 @@ const ACCOUNT_TYPES_ADDRESS_SS58 = [
   "keypair",
   "ledger-polkadot",
   "polkadot-vault",
-  "signet",
 ] as const
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -190,10 +187,6 @@ export const isAccountBitcoin = (
 export const getAccountGenesisHash = (account: Account | null | undefined) => {
   if (!account) return undefined
   return "genesisHash" in account ? account.genesisHash || undefined : undefined
-}
-
-export const getAccountSignetUrl = (account: Account | null | undefined) => {
-  return isAccountOfType(account, "signet") ? account.url : undefined
 }
 
 export const getAccountPlatform = (account: Account | null | undefined) => {
