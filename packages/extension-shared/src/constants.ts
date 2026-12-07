@@ -49,9 +49,6 @@ export const TAOSTATS_WEB_APP_CROSS_CHAIN_SWAP_URL = "https://taostats.io/swap/c
 /** The website's Terms of Service, which a cross-chain swap's confirm accepts. */
 export const TAOSTATS_WEB_APP_TERMS_URL = "https://taostats.io/terms"
 
-export const SIGNET_LANDING_URL = ""
-export const SIGNET_APP_URL = ""
-
 // Wallet-specific invite link
 export const DISCORD_URL = "https://discord.taostats.io"
 

@@ -20,7 +20,6 @@ import { AccountAddLedgerDashboardWizard } from "./routes/AccountAdd/AccountAddL
 import { AccountAddMnemonicDashboardWizard } from "./routes/AccountAdd/AccountAddMnemonicWizard"
 import { AccountAddQrDashboardWizard } from "./routes/AccountAdd/AccountAddQrWizard"
 import { AccountAddQuantumRecoveryPage } from "./routes/AccountAdd/AccountAddQuantumRecoveryPage"
-import { AccountAddSignetDashboardWizard } from "./routes/AccountAdd/AccountAddSignetWizard"
 import { AccountAddSubstrateSecretPage } from "./routes/AccountAdd/AccountAddSubstrateSecretPage"
 import { AccountAddTaoAppBackupPage } from "./routes/AccountAdd/AccountAddTaoAppBackupPage"
 import { AccountAddWatchedPage } from "./routes/AccountAdd/AccountAddWatchedPage"
@@ -49,7 +48,6 @@ const DashboardInner = () => {
             <Route path="qr/*" element={<AccountAddQrDashboardWizard />} />
             <Route path="watched" element={<AccountAddWatchedPage />} />
             <Route path="dcent/*" element={<AccountAddDcentDashboardWizard />} />
-            <Route path="signet/*" element={<AccountAddSignetDashboardWizard />} />
             <Route path="*" element={<Navigate to="/accounts/add" replace />} />
           </Route>
           <Route path="" element={<NavigateWithQuery url="/portfolio" replace />} />

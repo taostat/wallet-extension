@@ -77,12 +77,6 @@ const useBreadcrumbItems = (): Partial<Record<string, BreadcrumbItemProps[]>> =>
         accountsAdd("connect"),
         { label: t("Polkadot Vault"), to: "/accounts/add/qr" },
       ],
-      "/accounts/add/signet": [
-        settings,
-        accounts,
-        accountsAdd("connect"),
-        { label: t("Signet Vault"), to: "/accounts/add/signet" },
-      ],
       "/accounts/add/watched": [
         settings,
         accounts,

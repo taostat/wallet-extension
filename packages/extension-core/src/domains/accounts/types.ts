@@ -82,14 +82,6 @@ type AccountJsonDcentOwnProperties = {
 /** @deprecated */
 export type AccountJsonDcent = AccountJson & AccountJsonDcentOwnProperties
 
-/** @deprecated */
-type AccountJsonSignetOwnProperties = {
-  signetUrl: string
-}
-
-/** @deprecated */
-export type AccountJsonSignet = AccountJson & AccountJsonSignetOwnProperties
-
 export type IdenticonType = "polkadot-identicon"
 
 export const AccountImportSources = {
@@ -108,7 +100,6 @@ export enum LegacyAccountOrigin {
   Ledger = "LEDGER",
   Dcent = "DCENT",
   Watched = "WATCHED",
-  Signet = "SIGNET",
 }
 
 /** @deprecated */

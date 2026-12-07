@@ -7,7 +7,6 @@ import type {
   AccountLedgerPolkadot,
   AccountLedgerSolana,
   AccountPolkadotVault,
-  AccountSignet,
   AccountWatchOnly,
 } from "./account"
 
@@ -55,7 +54,6 @@ export type AddAccountExternalOptions =
   | Omit<AccountLedgerPolkadot, "createdAt">
   | Omit<AccountLedgerSolana, "createdAt">
   | Omit<AccountPolkadotVault, "createdAt">
-  | Omit<AccountSignet, "createdAt">
 
 export type UpdateAccountOptions = {
   name?: string

@@ -4,7 +4,6 @@ import { assert, u8aToHex } from "@polkadot/util"
 import { HexString } from "@polkadot/util/types"
 import { encodeAnyAddress } from "@taostats-wallet/crypto"
 import { isAccountBittensorQuantum } from "@taostats-wallet/keyring"
-import { addTrailingSlash } from "@taostats-wallet/util"
 import { TEST } from "extension-shared"
 
 import type { MessageTypes, RequestType, ResponseType } from "../../types"
@@ -12,13 +11,11 @@ import type {
   KnownSigningRequestApprove,
   KnownSigningRequestIdOnly,
   RequestSigningApproveSignature,
-  SignerPayloadJSON,
 } from "./types"
 import { sentry } from "../../config/sentry"
 import { walletAnalytics } from "../../libs/Analytics"
 import { ExtensionHandler } from "../../libs/Handler"
 import { requestStore } from "../../libs/requests/store"
-import { windowManager } from "../../libs/WindowManager"
 import { chaindataProvider } from "../../rpcs/chaindata"
 import { Port } from "../../types/base"
 import { getTypeRegistry } from "../../util/getTypeRegistry"
@@ -302,35 +299,6 @@ export default class SigningHandler extends ExtensionHandler {
     return true
   }
 
-  private async signingApproveSignet({ id }: RequestType<"pri(signing.approveSign.signet)">) {
-    const queued = requestStore.getRequest(id)
-
-    assert(queued, "Unable to find request")
-    assert(queued.account.type === "signet", "Invalid Signet account")
-    assert(typeof queued.account.url === "string", "Invalid Signet account")
-
-    const { request, url } = queued
-
-    const params = new URLSearchParams({
-      id: queued.id,
-      calldata: (request.payload as SignerPayloadJSON).method,
-      account: queued.account.address,
-      genesisHash: queued.account.genesisHash || "",
-      dapp: url,
-    })
-
-    // close popup so Signet signing page can be open in full screen normal browser
-    // users will most likely stay on Signet anyway to review the pending tx
-    // so the popup is not needed here and can be closed
-    windowManager.popupClose()
-    await chrome.tabs.create({
-      url: `${addTrailingSlash(queued.account.url)}sign?${params.toString()}`,
-      active: true,
-    })
-
-    return true
-  }
-
   public async handle<TMessageType extends MessageTypes>(
     id: string,
     type: TMessageType,
@@ -351,8 +319,6 @@ export default class SigningHandler extends ExtensionHandler {
       case "pri(signing.cancel)":
         return this.signingCancel(request as RequestType<"pri(signing.cancel)">)
 
-      case "pri(signing.approveSign.signet)":
-        return this.signingApproveSignet(request as RequestType<"pri(signing.approveSign.signet)">)
       default:
         throw new Error(`Unable to handle message of type ${type}`)
     }

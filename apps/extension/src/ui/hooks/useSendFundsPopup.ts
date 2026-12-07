@@ -5,7 +5,6 @@ import { Account } from "extension-core"
 import { log } from "extension-shared"
 import { useCallback, useMemo } from "react"
 import { useTranslation } from "react-i18next"
-
 import { useNavigate } from "react-router-dom"
 
 import { useAccounts, useBalances, useToken } from "@ui/state"
@@ -48,11 +47,6 @@ export const useSendFundsPopup = (
         cannotSendFundsReason: t("Watched accounts cannot send funds"),
       }
 
-    if (account?.type === "signet")
-      return {
-        canSendFunds: false,
-        cannotSendFundsReason: t(`Please send funds on Signet: ${account.url}`),
-      }
     if (tokenId && transferableBalance === 0n)
       return {
         canSendFunds: false,

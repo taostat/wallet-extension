@@ -306,7 +306,7 @@ describe("pri(substrate.rpc.sign)", () => {
     expect(extrinsicHash).toBe(getExtrinsicHash(registry, p, signature))
   })
 
-  it.each(["ledger-polkadot", "polkadot-vault", "watch-only", "signet", "contact"])(
+  it.each(["ledger-polkadot", "polkadot-vault", "watch-only", "contact"])(
     "refuses a %s account without touching the keyring or the chain",
     async (type) => {
       getAccount.mockResolvedValue({ type, address: ALICE, name: "A" })
