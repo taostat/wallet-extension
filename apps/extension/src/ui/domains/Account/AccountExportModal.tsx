@@ -1,13 +1,12 @@
 import { yupResolver } from "@hookform/resolvers/yup"
 import { bind } from "@react-rxjs/core"
-import { Copy01 } from "@untitledui/icons/Copy01"
 import {
   Account,
   isAccountBittensorQuantum,
   isAccountOfType,
   isAccountPlatformPolkadot,
 } from "extension-core"
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo } from "react"
 import { useForm } from "react-hook-form"
 import { Trans, useTranslation } from "react-i18next"
 import { BehaviorSubject } from "rxjs"
@@ -15,7 +14,6 @@ import { Button, FormFieldContainer, FormFieldInputText, Modal, ModalDialog } fr
 import * as yup from "yup"
 
 import { CapsLockWarningMessage } from "@taostats/components/CapsLockWarningMessage"
-import { notify } from "@taostats/components/Notifications"
 import { PasswordStrength } from "@taostats/components/PasswordStrength"
 import { useGlobalOpenClose } from "@taostats/hooks/useGlobalOpenClose"
 import downloadJson from "@taostats/util/downloadJson"
@@ -205,81 +203,13 @@ const ExportAccountForm = ({ onSuccess }: { onSuccess?: () => void }) => {
   )
 }
 
-/**
- * The plain-text alternative to a quantum-resistant account's JSON file: its recovery export (the
- * account type with its recovery phrase or seed), which tao.app also reads.
- */
-const ExportQuantumRecovery = ({ account }: { account: Account }) => {
-  const { t } = useTranslation()
-  const { password } = usePasswordUnlock()
-  const [exported, setExported] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (!password) return
-    let cancelled = false
-    api
-      .accountExportQuantumRecovery(account.address, password)
-      .then(({ exported }) => !cancelled && setExported(exported))
-      .catch((err) => !cancelled && setError((err as Error)?.message ?? ""))
-    return () => {
-      cancelled = true
-      // don't keep the secret in memory once the modal closes
-      setExported(null)
-    }
-  }, [account.address, password])
-
-  const copy = useCallback(async () => {
-    if (!exported) return
-    try {
-      await navigator.clipboard.writeText(exported)
-      // the secret stays out of the notification
-      notify({ type: "success", title: t("Copied to clipboard") })
-    } catch {
-      notify({ type: "error", title: t("Copy failed") })
-    }
-  }, [exported, t])
-
-  if (error) return <p className="text-fg-error text-sm">{error}</p>
-  if (!exported) return null
-
-  return (
-    <div className="flex flex-col gap-6">
-      <p className="text-fg-secondary text-sm">
-        {t(
-          "This is not encrypted: anyone who sees it controls the account. Only use it to move the account to a wallet that can't read Taostats files, such as tao.app, and keep it offline. In Taostats, paste it into Import Quantum-Resistant Account from Text.",
-        )}
-      </p>
-      <pre className="bg-secondary text-fg-primary max-h-80 select-all overflow-auto whitespace-pre-wrap break-all rounded p-4 font-mono text-xs">
-        {exported}
-      </pre>
-      <Button primary fullWidth iconLeft={Copy01} onClick={copy}>
-        {t("Copy to clipboard")}
-      </Button>
-    </div>
-  )
-}
-
 export const AccountExportModal = () => {
   const { t } = useTranslation()
-  const { account, isOpen, close } = useAccountExportModal()
-  const isQuantum = isAccountBittensorQuantum(account)
-  const [showPlainText, setShowPlainText] = useState(false)
-
-  // always start from the encrypted file
-  useEffect(() => {
-    if (!isOpen) setShowPlainText(false)
-  }, [isOpen])
+  const { isOpen, close } = useAccountExportModal()
 
   return (
     <Modal containerId="main" isOpen={isOpen} onDismiss={close}>
-      <ModalDialog
-        title={
-          isQuantum && showPlainText ? t("Plain-text recovery export") : t("Export account JSON")
-        }
-        className="w-[503px]"
-        onClose={close}
-      >
+      <ModalDialog title={t("Export account JSON")} className="w-[503px]" onClose={close}>
         <PasswordUnlock
           title={
             <div className="text-fg-secondary mb-4">
@@ -287,24 +217,7 @@ export const AccountExportModal = () => {
             </div>
           }
         >
-          {isQuantum && account ? (
-            showPlainText ? (
-              <ExportQuantumRecovery account={account} />
-            ) : (
-              <>
-                <ExportAccountForm onSuccess={close} />
-                <button
-                  type="button"
-                  className="text-fg-tertiary hover:text-fg-secondary mt-6 w-full text-center text-xs"
-                  onClick={() => setShowPlainText(true)}
-                >
-                  {t("Moving to tao.app or another wallet? Show a plain-text recovery export")}
-                </button>
-              </>
-            )
-          ) : (
-            <ExportAccountForm onSuccess={close} />
-          )}
+          <ExportAccountForm onSuccess={close} />
         </PasswordUnlock>
       </ModalDialog>
     </Modal>

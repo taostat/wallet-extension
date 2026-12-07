@@ -148,16 +148,6 @@ export interface RequestAccountExport {
   exportPw: string
 }
 
-export interface RequestAccountExportQuantumRecovery {
-  address: string
-  password: string
-}
-
-export interface ResponseAccountExportQuantumRecovery {
-  /** a recovery export: the account type with its recovery phrase, or its seed if it has none */
-  exported: string
-}
-
 export interface RequestAccountExportAll {
   password: string
   exportPw: string
@@ -268,10 +258,6 @@ export interface AccountsMessages {
   "pri(accounts.export)": [RequestAccountExport, ResponseAccountExport]
   "pri(accounts.export.all)": [RequestAccountExportAll, ResponseAccountsExport]
   "pri(accounts.export.quantumJson)": [RequestAccountExport, ResponseAccountsExport]
-  "pri(accounts.export.quantumRecovery)": [
-    RequestAccountExportQuantumRecovery,
-    ResponseAccountExportQuantumRecovery,
-  ]
   "pri(accounts.taostatsAppImport)": [
     RequestAccountTaostatsAppImport,
     ResponseAccountTaostatsAppImport,

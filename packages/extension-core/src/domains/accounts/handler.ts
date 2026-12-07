@@ -32,7 +32,6 @@ import type {
   RequestAccountCreateFromJson,
   RequestAccountExport,
   RequestAccountExportAll,
-  RequestAccountExportQuantumRecovery,
   RequestAccountExternalSetIsPortfolio,
   RequestAccountForget,
   RequestAccountRename,
@@ -48,7 +47,6 @@ import type {
   RequestTaoAppBackupImport,
   RequestTaoAppBackupRead,
   ResponseAccountExport,
-  ResponseAccountExportQuantumRecovery,
   ResponseAccountTaostatsAppImport,
   ResponseTaoAppBackupRead,
 } from "./types"
@@ -62,7 +60,6 @@ import { getNextDerivationPathForMnemonicId } from "../keyring/utils"
 import { withPjsKeyringPair } from "../keyring/withPjsKeyringPair"
 import { sortAccounts } from "./helpers"
 import { encryptQuantumAccountsJson, QuantumAccountsJsonEntry } from "./quantumAccountsJson"
-import { formatQuantumRecoveryExport } from "./quantumRecovery"
 import { getQuantumRecoveryMaster } from "./quantumRecoveryKey"
 import { AccountsCatalogData, emptyCatalog } from "./store.catalog"
 import {
@@ -174,32 +171,9 @@ export default class AccountsHandler extends ExtensionHandler {
   }
 
   /**
-   * A quantum-resistant account's recovery export: its recovery phrase if the wallet keeps one,
-   * otherwise the 32-byte seed its keys come from (all an account imported from a seed has).
+   * A quantum-resistant account's secret for its export file: its recovery phrase if the wallet
+   * keeps one, otherwise the 32-byte seed its keys come from (all an account imported from a seed has).
    */
-  private async accountExportQuantumRecovery({
-    address,
-    password,
-  }: RequestAccountExportQuantumRecovery): Promise<ResponseAccountExportQuantumRecovery> {
-    await this.stores.password.checkPassword(password)
-
-    // secrets are encrypted with the session password hash, not the plaintext
-    const passwordHash = await this.stores.password.getPassword()
-    assert(passwordHash, "Unauthorised")
-
-    const account = await keyringStore.getAccount(address)
-    assert(isAccountBittensorQuantum(account), "Not a quantum-resistant account")
-
-    walletAnalytics.capture("account export", { type: account.curve, mode: "recovery" })
-
-    return {
-      exported: formatQuantumRecoveryExport(
-        account.curve,
-        await this.getQuantumRecovery(account, passwordHash),
-      ),
-    }
-  }
-
   private async getQuantumRecovery(
     account: AccountKeypair,
     passwordHash: string,
@@ -668,8 +642,6 @@ export default class AccountsHandler extends ExtensionHandler {
         return this.accountExport(request as RequestAccountExport)
       case "pri(accounts.export.quantumJson)":
         return this.accountExportQuantumJson(request as RequestAccountExport)
-      case "pri(accounts.export.quantumRecovery)":
-        return this.accountExportQuantumRecovery(request as RequestAccountExportQuantumRecovery)
       case "pri(accounts.export.all)":
         return this.accountExportAll(request as RequestAccountExportAll)
       case "pri(accounts.taostatsAppImport)":

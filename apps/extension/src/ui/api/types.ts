@@ -131,7 +131,6 @@ export default interface MessageTypes {
     password: string,
     exportPw: string,
   ) => Promise<{ exportedJson: KeyringPair$Json }>
-  accountExportQuantumRecovery: (address: string, password: string) => Promise<{ exported: string }>
   accountExportQuantumJson: (
     address: string,
     password: string,

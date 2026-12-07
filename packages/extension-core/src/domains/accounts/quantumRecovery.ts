@@ -44,10 +44,6 @@ export const toQuantumRecoveryExport = (
   return { cryptoType, recovery }
 }
 
-/** A recovery export, as tao.app reads and writes them: the account type with its seed or phrase */
-export const formatQuantumRecoveryExport = (curve: QuantumCurve, recovery: QuantumRecovery) =>
-  JSON.stringify(toQuantumRecoveryExport(curve, recovery), null, 2)
-
 const HASHED_EXPORT_TYPES = ["sr25519-hashed", "ed25519-hashed"]
 
 const invalid = () => new Error(QUANTUM_RECOVERY_INVALID_ERROR)

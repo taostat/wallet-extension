@@ -38,6 +38,7 @@ vi.mock("../../keyring/store", () => ({
 vi.mock("../../keyring/withPjsKeyringPair", () => ({ withPjsKeyringPair: vi.fn() }))
 
 const ABANDON_ART = [...Array(23).fill("abandon"), "art"].join(" ")
+const ABANDON_ABOUT = [...Array(11).fill("abandon"), "about"].join(" ")
 const SEED = `0x${"29".repeat(32)}` as const
 
 const ENTRIES: QuantumAccountsJsonEntry[] = [
@@ -284,6 +285,25 @@ describe("export one quantum-resistant account as JSON", () => {
 
     expect(keyringStore.getAccountSecretKey).toHaveBeenCalledWith("5Seed", "session-hash")
     expect(secretKey.every((byte) => byte === 0)).toBe(true)
+  })
+
+  it("falls back to the seed when the phrase isn't a 24-word one", async () => {
+    vi.mocked(keyringStore.getAccount).mockResolvedValue({
+      type: "keypair",
+      curve: "bittensor-falcon512-rotating",
+      address: "5Seed",
+      name: "Falcon",
+      createdAt: 0,
+      mnemonicId: "m1",
+      derivationPath: "",
+    } as never)
+    vi.mocked(keyringStore.getMnemonicText).mockResolvedValue(ABANDON_ABOUT)
+    vi.mocked(keyringStore.getAccountSecretKey).mockResolvedValue(hex.decode(SEED.slice(2)))
+
+    const { exportedJson } = await exportOne()
+
+    const [entry] = decryptQuantumAccountsJson(getQuantumAccountsJson(exportedJson)!, "export-pw")
+    expect(entry.recovery).toEqual({ kind: "seed", seedHex: SEED })
   })
 
   it("refuses a wrong password before reading anything", async () => {
