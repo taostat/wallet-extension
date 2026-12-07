@@ -27,8 +27,8 @@ export const AccountTypeIcon: FC<AccountTypeIconProps> = ({ account, showLinked,
       return [
         Atom01,
         isRotatingQuantumCurve(account.curve)
-          ? t("Quantum-resistant account, rotating keys (Bittensor only)")
-          : t("Quantum-resistant account (Bittensor only)"),
+          ? t("Quantum-resistant account, rotating keys")
+          : t("Quantum-resistant account"),
       ]
 
     if (!!showLinked && type === "keypair") return [Link01, t("Local account")]
