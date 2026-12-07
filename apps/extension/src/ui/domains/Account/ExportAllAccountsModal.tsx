@@ -126,13 +126,13 @@ const ExportAllAccountsForm = ({ onSuccess }: { onSuccess?: () => void }) => {
         </p>
         <p className="text-fg-secondary text-sm">
           {t(
-            "Please note that only polkadot.js compatible accounts with stored private keys can be exported. Hardware, QR-based, and watch-only accounts will not be exported.",
+            "Please note that only accounts whose private keys are stored in Taostats can be exported. Hardware, QR-based, Signet and watch-only accounts will not be exported.",
           )}
         </p>
         {hasQuantumAccounts && (
           <p className="text-fg-secondary mt-4 text-sm">
             {t(
-              "Quantum-resistant accounts are included, but only Taostats can restore them from this file. Other wallets will import your other accounts and skip these.",
+              "Quantum-resistant accounts are included, but only Taostats can restore them from this file. Other wallets can't import them.",
             )}
           </p>
         )}
