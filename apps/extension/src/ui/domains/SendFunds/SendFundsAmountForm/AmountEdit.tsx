@@ -276,7 +276,7 @@ export const AmountEdit = ({ onTokenClick }: { onTokenClick: () => void }) => {
                 <PillButton
                   onClick={toggleIsTokenEdit}
                   size="xs"
-                  className="h-[22px] w-[22px] justify-center rounded-full !gap-0 !px-0 !py-0 [&>div]:contents"
+                  className="h-[22px] w-[22px] justify-center !gap-0 rounded-full !px-0 !py-0 [&>div]:contents"
                 >
                   <SwapIcon className="size-3" />
                 </PillButton>

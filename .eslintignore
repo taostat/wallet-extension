@@ -1,2 +1,5 @@
 !.prettierrc.js
 **/dist/
+
+# compiled by packages/bittensor-core-wasm/scripts/build.sh
+packages/bittensor-core-wasm/src/generated/

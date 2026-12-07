@@ -1,12 +1,16 @@
+import type { QuantumCurve } from "@taostats-wallet/crypto"
 import {
   detectAddressEncoding,
   getAccountPlatformFromAddress,
   getAccountPlatformFromCurve,
+  getQuantumCurveProfile,
   isBitcoinAddress,
   isEthereumAddress,
+  isQuantumCurve,
+  isRotatingQuantumCurve,
 } from "@taostats-wallet/crypto"
 
-import type { Account, AccountLedgerPolkadot, AccountType } from "./account"
+import type { Account, AccountKeypair, AccountLedgerPolkadot, AccountType } from "./account"
 
 export type AccountOfType<Type extends AccountType> = Extract<Account, { type: Type }>
 
@@ -158,6 +162,23 @@ export const isAccountLedgerPolkadotLegacy = (
 ): account is AccountLedgerPolkadot & { genesisHash: `0x${string}` } => {
   return isAccountOfType(account, "ledger-polkadot") && !!account.genesisHash
 }
+
+/** A Bittensor quantum-resistant account, signing with ML-DSA or Falcon (a fixed or a rotating key) */
+export const isAccountBittensorQuantum = (
+  account: Account | null | undefined,
+): account is AccountKeypair & { curve: QuantumCurve } =>
+  isAccountOfType(account, "keypair") && isQuantumCurve(account.curve)
+
+/** A Bittensor quantum-resistant account whose key changes after every transaction */
+export const isAccountBittensorQuantumRotating = (
+  account: Account | null | undefined,
+): account is AccountKeypair & { curve: QuantumCurve; mlDsaDescriptor: `0x${string}` } =>
+  isAccountOfType(account, "keypair") &&
+  isRotatingQuantumCurve(account.curve) &&
+  !!account.mlDsaDescriptor
+
+export const getAccountQuantumProfile = (account: Account | null | undefined) =>
+  isAccountOfType(account, "keypair") ? getQuantumCurveProfile(account.curve) : null
 
 type AccountBitcoin = Extract<Account, { type: (typeof ACCOUNT_TYPES_BITCOIN)[number] }>
 export const isAccountBitcoin = (

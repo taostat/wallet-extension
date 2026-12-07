@@ -1,5 +1,6 @@
 export * from "./types"
 export * from "./mnemonic"
+export * from "./mldsa"
 export * from "./derivation"
 export * from "./address"
 export * from "./utils"

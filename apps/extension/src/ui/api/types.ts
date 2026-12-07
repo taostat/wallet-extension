@@ -31,6 +31,8 @@ import {
   RequestAddAccountDerive,
   RequestAddAccountExternal,
   RequestAddAccountKeypair,
+  RequestAddAccountQuantumRecovery,
+  RequestAddAccountSubstrateSecret,
   RequestAddressLookup,
   RequestBalance,
   RequestMetadataId,
@@ -42,6 +44,7 @@ import {
   SigningRequestID,
   SubstrateResponseSign,
   SubstrateResponseSubmitAndWatch,
+  TaoAppBackupAccount,
   Trees,
   UnsubscribeFn,
   ValidRequests,
@@ -117,6 +120,7 @@ export default interface MessageTypes {
   accountAddExternal: (options: RequestAddAccountExternal) => Promise<string[]>
   accountAddDerive: (options: RequestAddAccountDerive) => Promise<string[]>
   accountAddKeypair: (options: RequestAddAccountKeypair) => Promise<string[]>
+  accountAddQuantumRecovery: (options: RequestAddAccountQuantumRecovery) => Promise<string>
   accountCreateFromJson: (unlockedPairs: KeyringPair$Json[]) => Promise<string[]>
   accountExternalSetIsPortfolio: (address: string, isPortfolio: boolean) => Promise<boolean>
   accountsSubscribe: (cb: (accounts: Account[]) => void) => UnsubscribeFn
@@ -128,6 +132,13 @@ export default interface MessageTypes {
     password: string,
     exportPw: string,
   ) => Promise<{ exportedJson: KeyringPair$Json }>
+  accountExportQuantumRecovery: (address: string, password: string) => Promise<{ exported: string }>
+  accountAddSubstrateSecret: (options: RequestAddAccountSubstrateSecret) => Promise<string>
+  taoAppBackupRead: (
+    backup: string,
+    password: string,
+  ) => Promise<{ accounts: (TaoAppBackupAccount & { exists: boolean })[] }>
+  taoAppBackupImport: (backup: string, password: string, ids: string[]) => Promise<string[]>
   accountExportAll: (
     password: string,
     exportPw: string,

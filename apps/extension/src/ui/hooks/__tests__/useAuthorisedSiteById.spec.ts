@@ -1,51 +1,62 @@
-import { act, renderHook, waitFor } from "@testing-library/react"
-import { AuthorizedSiteId, ProviderType } from "extension-core"
-import { TAOSTATS_WEB_APP_DOMAIN } from "extension-shared"
-import { expect, test } from "vitest"
+import { act, renderHook } from "@testing-library/react"
+import { Account } from "extension-core"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { api } from "@ui/api"
 
-import { ADDRESSES } from "../../../../tests/constants"
-import { TestWrapper } from "../../../../tests/TestWrapper"
 import useAuthorisedSiteById from "../useAuthorisedSiteById"
 
-type RenderProps = { siteId: AuthorizedSiteId; providerType: ProviderType }
+const ALICE = "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY"
+const UNREGISTERED = "5FNcHeq5GzzTVq8Ht2Q7wBXqxoXQ6DHSgLR5BPURGEmttHps"
+const UNREGISTERED_CONNECTED = "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty"
+const REGISTERED = "5FLSigC9HGRKVhB9FiEo4Y3koPsNmBmLJbpXg2mp1hXcS59Y"
 
-test("Can get Authorised Site by id", async () => {
-  const { result } = renderHook(
-    (props: RenderProps) => useAuthorisedSiteById(props.siteId, props.providerType),
-    {
-      initialProps: { siteId: TAOSTATS_WEB_APP_DOMAIN, providerType: "polkadot" },
-      wrapper: TestWrapper,
+const ACCOUNTS = [ALICE, UNREGISTERED, UNREGISTERED_CONNECTED, REGISTERED].map(
+  (address) => ({ address }) as Account,
+)
+
+vi.mock("@ui/api", () => ({ api: { authorizedSiteUpdate: vi.fn() } }))
+vi.mock("@ui/state", () => ({
+  useAuthorisedSites: () => ({
+    "app.example": {
+      id: "app.example",
+      url: "https://app.example",
+      addresses: [ALICE, UNREGISTERED_CONNECTED],
     },
-  )
+  }),
+}))
+vi.mock("../useInjectableAccounts", () => ({ useInjectableAccounts: () => ACCOUNTS }))
+vi.mock("@ui/domains/Account/BittensorRegistration/useBittensorRegistration", () => ({
+  useUnregisteredRotatingAddresses: () => new Set([UNREGISTERED, UNREGISTERED_CONNECTED]),
+}))
 
-  await waitFor(() => expect(result.current.connected).toHaveLength(2))
-  expect(result.current.connectAllSubstrate).toBe(true)
-  expect(result.current.availableAddresses).toEqual(
-    expect.arrayContaining([ADDRESSES.GAV, ADDRESSES.ALICE, ADDRESSES.TAOSTATS_TEST]),
-  )
+const renderSite = () => renderHook(() => useAuthorisedSiteById("app.example", "polkadot"))
+const lastUpdate = () => vi.mocked(api.authorizedSiteUpdate).mock.lastCall?.[1].addresses
 
-  // api.authorizedSiteUpdate writes to the real sites store; the hook picks the change up
-  // through storage.onChanged
-  await act(async () => result.current.toggleOne(ADDRESSES.GAV))
-  await waitFor(() => expect(result.current.connected).toEqual([ADDRESSES.ALICE]))
-
-  await act(async () => result.current.toggleOne(ADDRESSES.TAOSTATS_TEST))
-  await waitFor(() =>
-    expect(result.current.connected).toEqual([ADDRESSES.ALICE, ADDRESSES.TAOSTATS_TEST]),
-  )
-  expect(api.authorizedSiteUpdate).toHaveBeenLastCalledWith(TAOSTATS_WEB_APP_DOMAIN, {
-    addresses: [ADDRESSES.ALICE, ADDRESSES.TAOSTATS_TEST],
+describe("connected site settings", () => {
+  beforeEach(() => {
+    vi.mocked(api.authorizedSiteUpdate).mockClear()
   })
 
-  await act(async () => result.current.toggleAll(false))
-  await waitFor(() => expect(result.current.connected).toEqual([]))
+  it("block connecting an unregistered rotating account that isn't connected yet", () => {
+    const { result } = renderSite()
 
-  await act(async () => result.current.toggleAll(true))
-  await waitFor(() =>
-    expect(result.current.connected).toEqual(
-      expect.arrayContaining([ADDRESSES.GAV, ADDRESSES.ALICE, ADDRESSES.TAOSTATS_TEST]),
-    ),
-  )
+    expect(result.current.blockedAddresses).toEqual([UNREGISTERED])
+  })
+
+  it("connect all accounts but the blocked ones", () => {
+    const { result } = renderSite()
+
+    act(() => result.current.toggleAll(true))
+
+    expect(lastUpdate()).toEqual([ALICE, UNREGISTERED_CONNECTED, REGISTERED])
+  })
+
+  it("still disconnect an unregistered rotating account that is connected", () => {
+    const { result } = renderSite()
+
+    act(() => result.current.toggleOne(UNREGISTERED_CONNECTED))
+
+    expect(lastUpdate()).toEqual([ALICE])
+  })
 })

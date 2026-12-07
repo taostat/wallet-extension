@@ -1,5 +1,7 @@
 import { SignerPayloadJSON } from "@polkadot/types/types"
 
+import type { QuantumProfile } from "./helpers/mlDsa"
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type DecodedCall<Args = any> = { pallet: string; method: string; args: Args }
 
@@ -17,6 +19,8 @@ export type JsonRpcRequestSend = (
 export type SapiConnectorProps = {
   chainId: string // indicational only, used for logs
   send: JsonRpcRequestSend
+  /** The ML-DSA profile of a wallet account that signs with a quantum-resistant key, else null */
+  getQuantumProfile?: (address: string) => QuantumProfile | null | Promise<QuantumProfile | null>
   submit?: (
     payload: SignerPayloadJSON,
     signature?: `0x${string}`,

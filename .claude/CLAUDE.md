@@ -26,9 +26,6 @@ pnpm test:e2e             # Run Playwright E2E tests
 pnpm test:e2e:ui          # Run E2E tests with UI
 pnpm lint                 # Run ESLint (--max-warnings 0)
 
-# I18n
-pnpm chore:update-translations  # Update translation files after adding new i18n keys
-
 # Versioning
 pnpm changeset            # Create a changeset for modified packages
 ```
@@ -102,7 +99,6 @@ Balance modules in `packages/balances/src/modules/` follow a consistent structur
 
 - Wrap UI strings with `t()` from `useTranslation` hook
 - Use `<Trans>` component for strings with embedded React components
-- Run `pnpm chore:update-translations` after adding new keys
 
 ## Releasing
 

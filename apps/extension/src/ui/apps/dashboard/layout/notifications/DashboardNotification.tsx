@@ -21,9 +21,7 @@ export const DashboardNotification = ({
 }: NotificationProps) => {
   return (
     <div className="bg-app-bg mb-6 flex w-full items-center gap-3 rounded border border-white p-4 text-base">
-      {icon && (
-        <div className="text-fg-brand flex flex-col justify-center text-[38px]">{icon}</div>
-      )}
+      {icon && <div className="text-fg-brand flex flex-col justify-center text-[38px]">{icon}</div>}
       <div className="flex-grow">
         <span className="mr-2">{title}</span>
         <span className="text-fg-secondary">{description}</span>

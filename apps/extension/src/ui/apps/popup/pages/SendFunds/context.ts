@@ -4,6 +4,7 @@ import { useCallback, useMemo } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
 
 import { provideContext } from "@taostats/util/provideContext"
+import { parseReceivingAddress } from "@ui/domains/SendFunds/receivingAddress"
 import { useTokensMap } from "@ui/state"
 
 type SendFundsWizardParams = {
@@ -25,10 +26,10 @@ const useSendFundsWizardProvider = () => {
   const navigate = useNavigate()
   const allTokensMap = useTokensMap()
 
-  const { from, to, tokenId, amount, allowReap, sendMax, tokenSymbol } = useMemo(
+  const { from, rawTo, tokenId, amount, allowReap, sendMax, tokenSymbol } = useMemo(
     () => ({
       from: searchParams.get("from") ?? undefined,
-      to: searchParams.get("to") ?? undefined,
+      rawTo: searchParams.get("to") ?? undefined,
       tokenId: searchParams.get("tokenId") ?? undefined,
       tokenSymbol: searchParams.get("tokenSymbol") ?? undefined,
       amount: searchParams.get("amount") ?? undefined,
@@ -37,6 +38,9 @@ const useSendFundsWizardProvider = () => {
     }),
     [searchParams],
   )
+  // a `tao_` receiving address stands for the account behind it, which may need registering
+  const receivingRecipient = useMemo(() => parseReceivingAddress(rawTo), [rawTo])
+  const to = receivingRecipient?.address ?? rawTo
 
   const set = useCallback(
     <T extends keyof SendFundsWizardParams>(
@@ -129,6 +133,7 @@ const useSendFundsWizardProvider = () => {
   return {
     from,
     to,
+    receivingRecipient,
     tokenId,
     tokenSymbol,
     amount,

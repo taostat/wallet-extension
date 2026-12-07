@@ -1,4 +1,5 @@
 import type { SignerPayloadJSON } from "@polkadot/types/types"
+import RequestBytesSign from "@polkadot/extension-base/background/RequestBytesSign"
 import RequestExtrinsicSign from "@polkadot/extension-base/background/RequestExtrinsicSign"
 import { Keyring } from "@taostats-wallet/keyring"
 import { waitFor } from "@testing-library/dom"
@@ -10,6 +11,7 @@ import { windowManager } from "../../../libs/WindowManager"
 
 const mnemonic = "seed sock milk update focus rotate barely fade car face mechanic mercy"
 const password = "passw0rd"
+const QUANTUM_MNEMONIC = [...Array(23).fill("abandon"), "art"].join(" ")
 
 const createAccount = () => {
   const keyring = Keyring.create()
@@ -73,6 +75,36 @@ describe("Signing requests store", () => {
 
     await waitFor(() => expect(requestStore.getCounts().get("substrate-sign")).toBe(1))
     expect(windowManager.popupOpen).toBeCalled()
+  })
+
+  test("refuses message signing for quantum-resistant accounts before any popup", async () => {
+    const keyring = Keyring.create()
+    const account = await keyring.addAccountDerive(
+      {
+        type: "new-mnemonic",
+        mnemonicName: "Quantum Mnemonic",
+        mnemonic: QUANTUM_MNEMONIC,
+        name: "Quantum Account",
+        curve: "bittensor-mldsa65",
+        derivationPath: "",
+        confirmed: true,
+      },
+      password,
+    )
+    const countBefore = requestStore.getCounts().get("substrate-sign")
+    vi.mocked(windowManager.popupOpen).mockClear()
+
+    await expect(
+      signSubstrate(
+        "http://test.com",
+        new RequestBytesSign({ address: account.address, data: "0x00", type: "bytes" }),
+        account,
+        {} as chrome.runtime.Port,
+      ),
+    ).rejects.toThrow("Quantum-resistant accounts cannot sign messages")
+
+    expect(requestStore.getCounts().get("substrate-sign")).toBe(countBefore)
+    expect(windowManager.popupOpen).not.toBeCalled()
   })
 })
 

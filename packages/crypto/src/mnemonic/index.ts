@@ -4,9 +4,11 @@ import {
   mnemonicToEntropy as mnemonicToEntropyBip39,
   validateMnemonic,
 } from "@scure/bip39"
-import { wordlist } from "@scure/bip39/wordlists/english"
+import { wordlist } from "@scure/bip39/wordlists/english.js"
+import { whenBittensorCoreLoaded } from "@taostats-wallet/bittensor-core-wasm"
 
 import type { KeypairCurve } from "../types"
+import { isQuantumCurve } from "../mldsa/curves"
 import { pbkdf2 } from "../utils"
 
 export const mnemonicToEntropy = (mnemonic: string) => {
@@ -49,6 +51,13 @@ const getSeedDerivationType = (curve: KeypairCurve): SeedDerivationType => {
     case "ed25519":
     case "ecdsa":
       return "substrate"
+    case "bittensor-mldsa65":
+    case "bittensor-mldsa65-rotating":
+    case "bittensor-falcon512":
+    case "bittensor-falcon512-rotating":
+    case "bittensor-falcon1024":
+    case "bittensor-falcon1024-rotating":
+      return "classic"
     case "bitcoin-ecdsa":
     case "bitcoin-ed25519":
       throw new Error("seed derivation is not implemented for Bitcoin")
@@ -64,6 +73,13 @@ export const entropyToSeed = async (
   curve: KeypairCurve,
   password?: string,
 ) => {
+  if (isQuantumCurve(curve)) {
+    if (entropy.length !== MLDSA_ENTROPY_LENGTH)
+      throw new Error("Quantum-resistant accounts require a 24-word recovery phrase")
+    // their keys come from the WASM module, which the background script loads at startup
+    await whenBittensorCoreLoaded()
+  }
+
   const type = getSeedDerivationType(curve)
 
   switch (type) {
@@ -73,6 +89,9 @@ export const entropyToSeed = async (
       return await entropyToSeedSubstrate(entropy, password)
   }
 }
+
+// 24 words
+const MLDSA_ENTROPY_LENGTH = 32
 
 export const isValidMnemonic = (mnemonic: string) => {
   return validateMnemonic(mnemonic, wordlist)

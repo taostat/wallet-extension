@@ -5,6 +5,7 @@ import { getMetadataRpcFromDef, SignerPayloadJSON } from "extension-core"
 import { firstValueFrom } from "rxjs"
 
 import { api } from "@ui/api"
+import { getQuantumProfile } from "@ui/hooks/sapi/getQuantumProfile"
 import { getNetworkByGenesisHash$, getToken$ } from "@ui/state"
 
 export type DryRunResult = (
@@ -48,6 +49,7 @@ const getSapiFromSignerPayloadJSON = async (jsonPayload: SignerPayloadJSON | nul
     {
       chainId: chain.id,
       send: (...args) => api.subSend(chain.id, ...args),
+      getQuantumProfile,
       submit: api.subSubmit,
       submitWithBittensorMevShield: api.subSubmitWithBittensorMevShield,
       submitWithTaostatsShield: api.subSubmitWithTaostatsShield,

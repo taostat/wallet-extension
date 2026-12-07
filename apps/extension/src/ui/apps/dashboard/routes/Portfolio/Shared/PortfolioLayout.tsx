@@ -6,6 +6,7 @@ import { useMatch, useNavigate } from "react-router-dom"
 import { Button } from "taostats-ui"
 
 import { SuspenseTracker } from "@taostats/components/SuspenseTracker"
+import { BittensorRegisterBanner } from "@ui/domains/Account/BittensorRegistration/BittensorRegisterBanner"
 import { CrossChainAttentionNotice } from "@ui/domains/CrossChain/CrossChainAttentionNotice"
 import { AccountPortfolioSummary } from "@ui/domains/Portfolio/AccountPortfolioSummary"
 import { DashboardPortfolioHeader } from "@ui/domains/Portfolio/DashboardPortfolioHeader"
@@ -55,6 +56,11 @@ const PortfolioAccountCheck: FC<PropsWithChildren> = ({ children }) => {
   return <>{children}</>
 }
 
+const PortfolioRegisterBanner = () => {
+  const { selectedAccount } = usePortfolioNavigation()
+  return <BittensorRegisterBanner account={selectedAccount} />
+}
+
 export const PortfolioLayout: FC<
   PropsWithChildren & { toolbar?: ReactNode; header?: ReactNode }
 > = ({ header, toolbar, children }) => {
@@ -69,6 +75,7 @@ export const PortfolioLayout: FC<
           fallback={<SuspenseTracker name="DashboardPortfolioLayout.PortfolioAccountCheck" />}
         >
           {header ?? <DashboardPortfolioHeader />}
+          <PortfolioRegisterBanner />
           <PortfolioAccountCheck>
             <CrossChainAttentionNotice />
             {!isTokenDetailRoute && <AccountPortfolioSummary />}

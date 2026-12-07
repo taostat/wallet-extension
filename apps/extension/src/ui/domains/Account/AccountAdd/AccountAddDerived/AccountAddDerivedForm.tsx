@@ -1,6 +1,12 @@
 import { yupResolver } from "@hookform/resolvers/yup"
 import { useQuery } from "@tanstack/react-query"
-import { AccountPlatform, isValidDerivationPath, KeypairCurve } from "@taostats-wallet/crypto"
+import {
+  AccountPlatform,
+  isQuantumCurve,
+  isRotatingQuantumCurve,
+  isValidDerivationPath,
+  KeypairCurve,
+} from "@taostats-wallet/crypto"
 import { classNames } from "@taostats-wallet/util"
 import { ArrowRight } from "@untitledui/icons/ArrowRight"
 import {
@@ -10,7 +16,7 @@ import {
   SUPPORTED_ACCOUNT_PLATFORMS,
 } from "extension-core"
 import { log } from "extension-shared"
-import { FC, PropsWithChildren, useCallback, useEffect, useMemo } from "react"
+import { FC, PropsWithChildren, useCallback, useEffect, useMemo, useState } from "react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { useSearchParams } from "react-router-dom"
@@ -36,6 +42,12 @@ import {
 } from "@ui/apps/dashboard/routes/Settings/Mnemonics/MnemonicCreateModal"
 import { AccountIcon } from "@ui/domains/Account/AccountIcon"
 import { AccountPlatformSelector } from "@ui/domains/Account/AccountPlatformSelector"
+import {
+  DEFAULT_QUANTUM_RESISTANT_CURVE,
+  QuantumResistantCurve,
+  QuantumResistantKeyTypeSelector,
+} from "@ui/domains/Account/QuantumResistantKeyTypeSelector"
+import { useAcceptedQuantumProfiles } from "@ui/domains/Account/useAcceptedQuantumProfiles"
 import { useAccounts, useMnemonics } from "@ui/state"
 
 import { BackToAddAccountButton } from "../BackToAddAccountButton"
@@ -109,6 +121,17 @@ const AccountAddDerivedFormInner: FC<AccountAddPageProps> = ({ onSuccess }) => {
       | undefined
   }, [params])
 
+  // quantum-resistant (ML-DSA or Falcon) Bittensor account: one per 24-word phrase and type, no
+  // derivation path
+  const curveParam = params.get("curve") as KeypairCurve | null
+  const isQuantumResistant = !!curveParam && isQuantumCurve(curveParam)
+  const [quantumResistantCurve, setQuantumResistantCurve] = useState<QuantumResistantCurve>(
+    curveParam && isQuantumCurve(curveParam) ? curveParam : DEFAULT_QUANTUM_RESISTANT_CURVE,
+  )
+
+  const acceptedQuantumProfiles = useAcceptedQuantumProfiles()
+  const noQuantumProfiles = isQuantumResistant && acceptedQuantumProfiles?.length === 0
+
   const mnemonics = useMnemonics()
   const allAccounts = useAccounts()
   const accountNames = useMemo(() => allAccounts.map((a) => a.name), [allAccounts])
@@ -126,6 +149,32 @@ const AccountAddDerivedFormInner: FC<AccountAddPageProps> = ({ onSuccess }) => {
         .required()
         .test("validateDerivationPath", t("Invalid derivation path"), async (val, ctx) => {
           const { isCustomDerivationPath, derivationPath, mnemonicId, platform } = val as FormData
+
+          if (isQuantumResistant) {
+            if (!mnemonicId) return true
+            try {
+              const address = await api.addressLookup({
+                type: "mnemonicId",
+                mnemonicId,
+                derivationPath: "",
+                curve: quantumResistantCurve,
+              })
+              if (allAccounts.some((a) => a.address === address))
+                return ctx.createError({
+                  path: "mnemonicId",
+                  message: isRotatingQuantumCurve(quantumResistantCurve)
+                    ? t("This recovery phrase already has a rotating account of this type.")
+                    : t("This recovery phrase already has a standard account of this type."),
+                })
+              return true
+            } catch (err) {
+              return ctx.createError({
+                path: "mnemonicId",
+                message: (err as Error)?.message ?? t("Unable to check this recovery phrase"),
+              })
+            }
+          }
+
           if (!isCustomDerivationPath) return true
 
           const curve = getDefaultCurveForAccountPlatform(platform)
@@ -151,7 +200,7 @@ const AccountAddDerivedFormInner: FC<AccountAddPageProps> = ({ onSuccess }) => {
           }
           return true
         }),
-    [accountNames, t, allAccounts],
+    [accountNames, t, allAccounts, isQuantumResistant, quantumResistantCurve],
   )
 
   type FormData = yup.InferType<typeof schema>
@@ -162,6 +211,7 @@ const AccountAddDerivedFormInner: FC<AccountAddPageProps> = ({ onSuccess }) => {
     setValue,
     setFocus,
     watch,
+    trigger,
     formState: { errors, isValid, isSubmitting },
   } = useForm<FormData>({
     mode: "onChange",
@@ -177,9 +227,14 @@ const AccountAddDerivedFormInner: FC<AccountAddPageProps> = ({ onSuccess }) => {
 
   const submit = useCallback(
     async ({ name, platform, mnemonicId, derivationPath }: FormData) => {
-      const curve = getDefaultCurveForAccountPlatform(platform)
+      const curve = isQuantumResistant
+        ? quantumResistantCurve
+        : getDefaultCurveForAccountPlatform(platform)
 
-      const mnemonicOptions = mnemonicId === null ? await generateMnemonic() : null
+      const mnemonicOptions =
+        mnemonicId === null
+          ? await generateMnemonic(isQuantumResistant ? { wordsCount: 24 } : undefined)
+          : null
       if (mnemonicId === null && mnemonicOptions === null) return // user cancelled the wizard
 
       const option: RequestAddAccountDerive[number] = mnemonicOptions
@@ -228,7 +283,7 @@ const AccountAddDerivedFormInner: FC<AccountAddPageProps> = ({ onSuccess }) => {
         })
       }
     },
-    [generateMnemonic, onSuccess, t],
+    [generateMnemonic, onSuccess, t, isQuantumResistant, quantumResistantCurve],
   )
 
   const handlePlatformChange = useCallback(
@@ -239,6 +294,11 @@ const AccountAddDerivedFormInner: FC<AccountAddPageProps> = ({ onSuccess }) => {
     [setFocus, setValue],
   )
 
+  // the schema checks the phrase against the key type: check again once it uses the new one
+  useEffect(() => {
+    if (isQuantumResistant) trigger()
+  }, [isQuantumResistant, quantumResistantCurve, trigger])
+
   const handleMnemonicChange = useCallback(
     (mnemonicId: string | null) => {
       setValue("mnemonicId", mnemonicId, { shouldValidate: true })
@@ -247,7 +307,11 @@ const AccountAddDerivedFormInner: FC<AccountAddPageProps> = ({ onSuccess }) => {
   )
 
   const { platform, mnemonicId, isCustomDerivationPath, derivationPath } = watch()
-  const curve = useMemo(() => getDefaultCurveForAccountPlatform(platform), [platform])
+  const curve = useMemo(
+    () =>
+      isQuantumResistant ? quantumResistantCurve : getDefaultCurveForAccountPlatform(platform),
+    [isQuantumResistant, quantumResistantCurve, platform],
+  )
 
   const { data: nextDerivationPath } = useNextAvailableDerivationPath(mnemonicId, curve)
   const { data: address } = useLookupAddress(
@@ -281,8 +345,24 @@ const AccountAddDerivedFormInner: FC<AccountAddPageProps> = ({ onSuccess }) => {
             platform ? "opacity-100" : "opacity-0",
           )}
         >
+          {isQuantumResistant && (
+            <QuantumResistantKeyTypeSelector
+              value={quantumResistantCurve}
+              onChange={setQuantumResistantCurve}
+              accepted={acceptedQuantumProfiles}
+            />
+          )}
           {!!mnemonics.length && (
-            <AccountAddMnemonicDropdown value={mnemonicId} onChange={handleMnemonicChange} />
+            <div className="flex flex-col gap-2">
+              <AccountAddMnemonicDropdown
+                value={mnemonicId}
+                newPhraseWords={isQuantumResistant ? 24 : null}
+                onChange={handleMnemonicChange}
+              />
+              {errors.mnemonicId?.message && (
+                <div className="text-fg-error text-xs">{errors.mnemonicId.message}</div>
+              )}
+            </div>
           )}
           <FormFieldContainer label={t("Account name")} error={errors.name?.message}>
             <FormFieldInputText
@@ -306,30 +386,32 @@ const AccountAddDerivedFormInner: FC<AccountAddPageProps> = ({ onSuccess }) => {
             />
           </FormFieldContainer>
 
-          <AdvancedSettings>
-            <Checkbox
-              {...register("isCustomDerivationPath")}
-              className="text-fg-secondary hover:text-fg-secondary"
-            >
-              {t("Custom derivation path")}
-            </Checkbox>
-            <FormFieldContainer
-              className={classNames(
-                !isCustomDerivationPath && "block cursor-not-allowed select-none opacity-50",
-              )}
-              error={errors.derivationPath?.message}
-            >
-              <FormFieldInputText
-                {...register("derivationPath")}
-                placeholder={curve === "ethereum" ? "m/44'/60'/0'/0/0" : "//0"}
-                spellCheck={false}
-                disabled={!isCustomDerivationPath}
-                autoComplete="off"
-                className="font-mono disabled:cursor-not-allowed disabled:select-none"
-                data-lpignore
-              />
-            </FormFieldContainer>
-          </AdvancedSettings>
+          {!isQuantumResistant && (
+            <AdvancedSettings>
+              <Checkbox
+                {...register("isCustomDerivationPath")}
+                className="text-fg-secondary hover:text-fg-secondary"
+              >
+                {t("Custom derivation path")}
+              </Checkbox>
+              <FormFieldContainer
+                className={classNames(
+                  !isCustomDerivationPath && "block cursor-not-allowed select-none opacity-50",
+                )}
+                error={errors.derivationPath?.message}
+              >
+                <FormFieldInputText
+                  {...register("derivationPath")}
+                  placeholder={curve === "ethereum" ? "m/44'/60'/0'/0/0" : "//0"}
+                  spellCheck={false}
+                  disabled={!isCustomDerivationPath}
+                  autoComplete="off"
+                  className="font-mono disabled:cursor-not-allowed disabled:select-none"
+                  data-lpignore
+                />
+              </FormFieldContainer>
+            </AdvancedSettings>
+          )}
         </div>
 
         <div className="flex w-full items-center justify-between">
@@ -338,7 +420,7 @@ const AccountAddDerivedFormInner: FC<AccountAddPageProps> = ({ onSuccess }) => {
             icon={ArrowRight}
             type="submit"
             primary
-            disabled={!isValid}
+            disabled={!isValid || noQuantumProfiles}
             processing={isSubmitting}
             data-testid="account-add-new-account-button"
           >

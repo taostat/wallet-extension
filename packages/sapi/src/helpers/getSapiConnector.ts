@@ -5,12 +5,14 @@ export type SapiConnector = Required<SapiConnectorProps>
 export const getSapiConnector = ({
   chainId,
   send,
+  getQuantumProfile,
   submit,
   submitWithBittensorMevShield,
   submitWithTaostatsShield,
 }: SapiConnectorProps): SapiConnector => ({
   chainId,
   send,
+  getQuantumProfile: async (address) => (getQuantumProfile ? getQuantumProfile(address) : null),
   submit: (...args) => {
     if (submit) return submit(...args)
     throw new Error("submit handler not provided")

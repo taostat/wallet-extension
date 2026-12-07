@@ -14,19 +14,24 @@ import { Eye } from "@untitledui/icons/Eye"
 import { Home01 } from "@untitledui/icons/Home01"
 import { User01 } from "@untitledui/icons/User01"
 import {
+  isAccountBittensorQuantum,
   isAccountCompatibleWithNetwork,
   isAccountOwned,
   isAddressCompatibleWithNetwork,
+  isBittensorNetworkId,
 } from "extension-core"
 import { useCallback, useMemo, useState } from "react"
 import { Trans, useTranslation } from "react-i18next"
 
 import { ScrollContainer } from "@taostats/components/ScrollContainer"
 import { SearchInput } from "@taostats/components/SearchInput"
+import { shortenAddress } from "@taostats/util/shortenAddress"
 import { useSendFundsWizard } from "@ui/apps/popup/pages/SendFunds/context"
 import { useAccounts, useNetworkById, useToken } from "@ui/state"
 
+import { useUnregisteredRotatingAddresses } from "../Account/BittensorRegistration/useBittensorRegistration"
 import { NetworkLogo } from "../Networks/NetworkLogo"
+import { parseReceivingAddress } from "./receivingAddress"
 import { SendFundsAccountsList } from "./SendFundsAccountsList"
 import { useSendFunds } from "./useSendFunds"
 
@@ -84,14 +89,27 @@ export const SendFundsRecipientPicker = () => {
     )
   }, [compatibleRecipients, search])
 
+  // an own rotating quantum-resistant account can't receive until it is registered
+  const tokenNetworkIds = useMemo(() => (network ? [network.id] : []), [network])
+  const unregisteredAddresses = useUnregisteredRotatingAddresses(
+    compatibleRecipients,
+    tokenNetworkIds,
+  )
+
   // group results by category
   const [ownedAccounts, watchedAccounts, contacts] = useMemo(() => {
     return [
-      matchingAccounts.filter(isAccountOwned),
+      matchingAccounts
+        .filter(isAccountOwned)
+        .map((account) =>
+          unregisteredAddresses.has(account.address)
+            ? { ...account, disabledReason: t("Register on Bittensor first") }
+            : account,
+        ),
       matchingAccounts.filter((a) => a.type === "watch-only"),
       matchingAccounts.filter((a) => a.type === "contact"),
     ]
-  }, [matchingAccounts])
+  }, [matchingAccounts, unregisteredAddresses, t])
 
   const newAddress = useMemo<{
     address: string
@@ -104,7 +122,18 @@ export const SendFundsRecipientPicker = () => {
     // => no need to add an entry
     if (matchingAccounts.length) return null
 
-    if (isAddressValid(search) && isAddressCompatibleWithNetwork(network, search)) {
+    // an address of our own quantum-resistant account can't receive off Bittensor
+    const canReceiveOnNetwork = (address: string) =>
+      isAddressValid(address) &&
+      isAddressCompatibleWithNetwork(network, address) &&
+      !allAccounts.some(
+        (account) =>
+          isAccountBittensorQuantum(account) &&
+          isAddressEqual(account.address, address) &&
+          !isAccountCompatibleWithNetwork(network, account),
+      )
+
+    if (canReceiveOnNetwork(search)) {
       if (network.platform === "polkadot" && isSs58Address(search)) {
         const [, ss58Format] = decodeSs58Address(search)
         return {
@@ -116,7 +145,7 @@ export const SendFundsRecipientPicker = () => {
     }
 
     return null
-  }, [matchingAccounts.length, network, search])
+  }, [allAccounts, matchingAccounts.length, network, search])
 
   const handleSelect = useCallback(
     (address: string) => {
@@ -126,9 +155,33 @@ export const SendFundsRecipientPicker = () => {
     [set, setRecipientWarning],
   )
 
+  // a `tao_` receiving address: TAO only, on Bittensor
+  const receivingRecipient = useMemo(() => {
+    if (token?.type !== "substrate-native" || !network || !isBittensorNetworkId(network.id))
+      return null
+    const recipient = parseReceivingAddress(search.trim())
+    if (!recipient) return null
+    const known = allAccounts.find((account) => isAddressEqual(account.address, recipient.address))
+    return {
+      receivingAddress: recipient.receivingAddress,
+      account: {
+        address: recipient.address,
+        name: known?.name ?? shortenAddress(recipient.receivingAddress, 8, 8),
+        subtitle: t("Receiving address for {{address}}", {
+          address: shortenAddress(recipient.address),
+        }),
+      },
+    }
+  }, [token?.type, network, search, allAccounts, t])
+
+  const handleSelectReceivingAddress = useCallback(() => {
+    if (receivingRecipient) handleSelect(receivingRecipient.receivingAddress)
+  }, [handleSelect, receivingRecipient])
+
   const handleSubmitSearch = useCallback(() => {
+    if (receivingRecipient) return handleSelectReceivingAddress()
     if (newAddress && !newAddress.ss58FormatError) set("to", newAddress.address, true)
-  }, [newAddress, set])
+  }, [handleSelectReceivingAddress, newAddress, receivingRecipient, set])
 
   return (
     <div className="flex h-full min-h-full w-full flex-col overflow-hidden">
@@ -149,6 +202,15 @@ export const SendFundsRecipientPicker = () => {
           <AddressFormatError chain={network ?? undefined} />
         ) : (
           <>
+            {receivingRecipient && (
+              <SendFundsAccountsList
+                allowZeroBalance
+                accounts={[receivingRecipient.account]}
+                genesisHash={getNetworkGenesisHash(network)}
+                selected={to}
+                onSelect={handleSelectReceivingAddress}
+              />
+            )}
             {newAddress && (
               <SendFundsAccountsList
                 allowZeroBalance

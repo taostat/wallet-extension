@@ -8,6 +8,7 @@ import {
   Account,
   getAccountGenesisHash,
   isAccountAddressSs58,
+  isAccountBittensorQuantumRotating,
   isAccountCompatibleWithNetwork,
 } from "extension-core"
 import { FC, PropsWithChildren, ReactNode, useCallback, useMemo, useState } from "react"
@@ -88,7 +89,7 @@ const AccountRow: FC<AccountRowProps> = ({ account, selected }) => {
           <div className="text-fg-primary truncate">
             {account.name ?? shortenAddress(formatted, 6, 6)}
           </div>
-          <AccountTypeIcon className="text-fg-brand inline-block" type={account.type} />
+          <AccountTypeIcon className="text-fg-brand inline-block" account={account} />
           {selected && <CheckCircle />}
         </div>
         <Tooltip>
@@ -97,7 +98,9 @@ const AccountRow: FC<AccountRowProps> = ({ account, selected }) => {
               {shortenAddress(formatted, 10, 10)}
             </div>
           </TooltipTrigger>
-          <TooltipContent>{formatted}</TooltipContent>
+          {!isAccountBittensorQuantumRotating(account) && (
+            <TooltipContent>{formatted}</TooltipContent>
+          )}
         </Tooltip>
       </div>
       <div className="flex gap-3">

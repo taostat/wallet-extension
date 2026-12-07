@@ -20,6 +20,9 @@ export {
 } from "./domains/app/store.errors"
 
 export * from "./domains/accounts/helpers.catalog"
+export * from "./domains/accounts/quantumRecovery"
+export type { TaoAppBackupAccount, TaoAppSkipReason } from "./domains/accounts/taoAppBackup"
+export type { SubstrateSecretCurve } from "./domains/accounts/substrateSecret"
 export {
   isCurveCompatibleWithChain,
   isAccountCompatibleWithNetwork,
@@ -32,6 +35,8 @@ export {
 export { runActionOnTrees } from "./domains/accounts/helpers.catalog"
 
 export { SitesAuthorizedStore } from "./domains/sitesAuthorised/store"
+
+export { BITTENSOR_NETWORK_IDS, isBittensorNetworkId } from "./domains/bittensor/constants"
 
 export { isDecryptRequest } from "./util/isDecryptRequest"
 

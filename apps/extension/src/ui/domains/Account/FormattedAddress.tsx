@@ -55,9 +55,7 @@ export const FormattedAddress: FC<{
               <Address address={address} noTooltip />
             )}
           </span>
-          {withSource && account && (
-            <AccountTypeIcon className="text-fg-brand" type={account.type} />
-          )}
+          {withSource && account && <AccountTypeIcon className="text-fg-brand" account={account} />}
         </span>
       </TooltipTrigger>
       {!noTooltip && (

@@ -1,11 +1,13 @@
 import { HexString } from "@polkadot/util/types"
 import { createExtensionSubstrateSigner } from "@taostats-wallet/cross-chain"
-import { Account, isAccountAddressSs58, isAccountOfType } from "extension-core"
+import { Account } from "extension-core"
 import { log } from "extension-shared"
 import { useMemo } from "react"
 
 import { api } from "@ui/api"
 import { useScaleApi } from "@ui/hooks/sapi/useScaleApi"
+
+import { canAccountSellCrossChain } from "./crossChainSellGate"
 
 export type CrossChainSigner = ReturnType<typeof createExtensionSubstrateSigner>
 
@@ -14,8 +16,7 @@ export type CrossChainSigner = ReturnType<typeof createExtensionSubstrateSigner>
  * batch here, and the service worker signs it (`api.subSign`) and submits it
  * (`api.subSubmitAndWatch`).
  *
- * `null` while sapi loads, and for any account that can't sign without a prompt: only local keypair
- * accounts with an SS58 address can (no Ledger, Vault, Signet or watched account).
+ * `null` while sapi loads, and for any account that can't sell (see `canAccountSellCrossChain`).
  */
 export const useCrossChainSigner = (
   account: Account | null | undefined,
@@ -24,7 +25,7 @@ export const useCrossChainSigner = (
   const { data: sapi } = useScaleApi(genesisHash)
 
   return useMemo(() => {
-    if (!sapi || !isAccountOfType(account, "keypair") || !isAccountAddressSs58(account)) return null
+    if (!sapi || !canAccountSellCrossChain(account)) return null
     try {
       return createExtensionSubstrateSigner({ address: account.address, sapi, api })
     } catch (error) {

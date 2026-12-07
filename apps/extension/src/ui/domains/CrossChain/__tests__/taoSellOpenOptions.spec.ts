@@ -32,6 +32,14 @@ const ledger = (address: string): Account => ({
   addressOffset: 0,
 })
 
+const quantumResistant = (address: string): Account => ({
+  type: "keypair",
+  address,
+  name: address.slice(0, 6),
+  createdAt: 0,
+  curve: "bittensor-mldsa65",
+})
+
 const holding = (address: string, tao: bigint): TaoHolding => ({
   address,
   tokenId: TAO_TOKEN_ID,
@@ -103,6 +111,22 @@ describe("pickTaoSellOpenOptions", () => {
         accounts: [keypair(ETHEREUM)],
       }),
     ).toBeNull()
+  })
+
+  it("never sells from a quantum-resistant account, for now", () => {
+    expect(
+      pickTaoSellOpenOptions({
+        holdings: [holding(ALICE, 10n), holding(BOB, 50n)],
+        accounts: [keypair(ALICE), quantumResistant(BOB)],
+        selectedAddress: BOB,
+      }),
+    ).toBeNull()
+    expect(
+      pickTaoSellOpenOptions({
+        holdings: [holding(ALICE, 10n), holding(BOB, 50n)],
+        accounts: [keypair(ALICE), quantumResistant(BOB)],
+      }),
+    ).toEqual(taoSell(ALICE))
   })
 
   it("returns null when no account qualifies", () => {

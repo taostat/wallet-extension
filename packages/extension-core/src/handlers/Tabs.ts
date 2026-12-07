@@ -103,11 +103,14 @@ export default class Tabs extends TabsHandler {
     { anyType }: RequestAccountList,
     developerMode: boolean,
   ) {
-    return getPublicAccounts(
+    const accounts = getPublicAccounts(
       await keyringStore.getAccounts(),
       filterAccountsByAddresses(site.addresses, anyType),
       { developerMode, includePortalOnlyInfo: isInternalUrl(site.url) },
     )
+    // polkadot.js's message types only list its own account types; quantum-resistant accounts carry
+    // their real one (docs/bittensor-quantum-dapps.md)
+    return accounts as InjectedAccount[]
   }
 
   private async accountsList(url: string, request: RequestAccountList): Promise<InjectedAccount[]> {

@@ -4,3 +4,6 @@ dist
 
 package.json
 pnpm-lock.yaml
+
+# compiled by packages/bittensor-core-wasm/scripts/build.sh
+packages/bittensor-core-wasm/src/generated/

@@ -1,3 +1,4 @@
+import { BalanceFormatter } from "@taostats-wallet/balances"
 import { classNames } from "@taostats-wallet/util"
 import { AlertCircle } from "@untitledui/icons/AlertCircle"
 import { Loading01 } from "@untitledui/icons/Loading01"
@@ -18,6 +19,12 @@ import { BittensorValidatorName } from "../Portfolio/AssetDetails/DashboardToken
 import { TxSubmitButton } from "../Sign/TxSubmitButton/TxSignButton"
 import { TxSubmitButtonTransaction } from "../Sign/TxSubmitButton/types"
 import { AddressDisplay } from "./AddressDisplay"
+import {
+  ReceivingAddressDisplay,
+  RegistrationDepositAmount,
+  RegistrationDepositLabel,
+  RegistrationNotice,
+} from "./RegistrationDeposit"
 import { SendFundsFeeTooltip } from "./SendFundsFeeTooltip"
 import {
   ExternalAddressWarningProvider,
@@ -73,6 +80,8 @@ const TotalAmountRow = () => {
     tip,
     feeTokenRates,
     tipTokenRates,
+    registrationDeposit,
+    token,
   } = useSendFunds()
   const amount = sendMax ? maxAmount : transfer
 
@@ -92,9 +101,24 @@ const TotalAmountRow = () => {
     const fiatAmount = amount.fiat(currency) ?? 0
     const fiatFee = estimatedFee.fiat(currency) ?? 0
     const fiatTip = tip?.fiat(currency) ?? 0
+    const fiatDeposit =
+      registrationDeposit !== null && token
+        ? (new BalanceFormatter(registrationDeposit, token.decimals, tokenRates).fiat(currency) ??
+          0)
+        : 0
 
-    return fiatAmount + fiatFee + fiatTip
-  }, [amount, currency, estimatedFee, feeTokenRates, tip, tipTokenRates, tokenRates])
+    return fiatAmount + fiatFee + fiatTip + fiatDeposit
+  }, [
+    amount,
+    currency,
+    estimatedFee,
+    feeTokenRates,
+    tip,
+    tipTokenRates,
+    tokenRates,
+    registrationDeposit,
+    token,
+  ])
 
   if (!totalValue) return null
 
@@ -193,7 +217,7 @@ export const ExternalRecipientWarning = () => {
 
 const SendButton = () => {
   const { t } = useTranslation()
-  const { network, onSubmitted, transaction, txInfo } = useSendFunds()
+  const { network, onSubmitted, transaction, txInfo, registrationDeposit } = useSendFunds()
   const { canConfirm, saveConfirmation } = useExternalAddressWarning()
 
   const [isReady, setIsReady] = useState(false)
@@ -244,8 +268,9 @@ const SendButton = () => {
     <Suspense fallback={<SuspenseTracker name="SendButton" />}>
       <div className="flex w-full flex-col gap-3" data-testid="send-funds-confirm-button">
         <ExternalRecipientWarning />
+        <RegistrationNotice />
         <TxSubmitButton
-          label={t("Confirm")}
+          label={registrationDeposit === null ? t("Confirm") : t("Register and send")}
           onSubmit={handleSubmit}
           tx={tx}
           disabled={!isReady || !canConfirm}
@@ -314,9 +339,24 @@ const FeeSummary = () => {
   return <DefaultFeeSummary />
 }
 
+const RegistrationDepositSummary = () => {
+  const { registrationDeposit } = useSendFunds()
+  if (registrationDeposit === null) return null
+  return (
+    <div className="mt-2 flex h-[17px] items-center justify-between gap-4 text-xs">
+      <div className="text-fg-secondary">
+        <RegistrationDepositLabel />
+      </div>
+      <div className="text-fg-primary">
+        <RegistrationDepositAmount />
+      </div>
+    </div>
+  )
+}
+
 export const SendFundsConfirmForm = () => {
   const { t } = useTranslation()
-  const { from, to, network } = useSendFunds()
+  const { from, to, receivingRecipient, network } = useSendFunds()
 
   return (
     <ExternalAddressWarningProvider>
@@ -337,7 +377,11 @@ export const SendFundsConfirmForm = () => {
               </div>
               <div className="flex h-8 items-center justify-between gap-4">
                 <div className="text-fg-secondary whitespace-nowrap text-sm">{t("To")}</div>
-                <AddressDisplay className="h-8 text-sm" address={to} networkId={network?.id} />
+                {receivingRecipient ? (
+                  <ReceivingAddressDisplay address={receivingRecipient.receivingAddress} />
+                ) : (
+                  <AddressDisplay className="h-8 text-sm" address={to} networkId={network?.id} />
+                )}
               </div>
               <div className="py-4">
                 <hr className="text-fg-disabled" />
@@ -347,6 +391,7 @@ export const SendFundsConfirmForm = () => {
                 <div className="text-fg-secondary">{t("Network")}</div>
                 <NetworkDisplay />
               </div>
+              <RegistrationDepositSummary />
               <FeeSummary />
               <TotalAmountRow />
             </div>

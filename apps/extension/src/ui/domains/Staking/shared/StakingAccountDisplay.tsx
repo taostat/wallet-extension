@@ -2,7 +2,7 @@ import { Address as TAddress } from "@taostats-wallet/balances"
 import { DotNetworkId } from "@taostats-wallet/chaindata-provider"
 import { encodeAnyAddress } from "@taostats-wallet/crypto"
 import { classNames } from "@taostats-wallet/util"
-import { getAccountGenesisHash, getAccountSignetUrl } from "extension-core"
+import { getAccountGenesisHash } from "extension-core"
 import { FC, useMemo } from "react"
 import { useTranslation } from "react-i18next"
 import { Tooltip, TooltipContent, TooltipTrigger } from "taostats-ui"
@@ -91,11 +91,7 @@ export const StakingAccountDisplay: FC<AddressDisplayProps> = ({ address, chainI
           genesisHash={getAccountGenesisHash(account)}
         />
         <div className="leading-base grow truncate">{text}</div>
-        <AccountTypeIcon
-          type={account?.type}
-          className="text-fg-brand"
-          signetUrl={getAccountSignetUrl(account)}
-        />
+        <AccountTypeIcon account={account} className="text-fg-brand" />
       </TooltipTrigger>
     </Tooltip>
   )

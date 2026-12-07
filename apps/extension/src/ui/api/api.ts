@@ -93,6 +93,8 @@ export const api: MessageTypes = {
     messageService.sendMessage("pri(accounts.add.external)", options),
   accountAddDerive: (options) => messageService.sendMessage("pri(accounts.add.derive)", options),
   accountAddKeypair: (options) => messageService.sendMessage("pri(accounts.add.keypair)", options),
+  accountAddQuantumRecovery: (options) =>
+    messageService.sendMessage("pri(accounts.add.quantumRecovery)", options),
   accountCreateFromJson: (unlockedPairs) =>
     messageService.sendMessage("pri(accounts.create.json)", { unlockedPairs }),
   accountsSubscribe: (cb) => messageService.subscribe("pri(accounts.subscribe)", null, cb),
@@ -103,6 +105,14 @@ export const api: MessageTypes = {
   accountForget: (address) => messageService.sendMessage("pri(accounts.forget)", { address }),
   accountExport: (address, password, exportPw) =>
     messageService.sendMessage("pri(accounts.export)", { address, password, exportPw }),
+  accountAddSubstrateSecret: (options) =>
+    messageService.sendMessage("pri(accounts.add.substrateSecret)", options),
+  taoAppBackupRead: (backup, password) =>
+    messageService.sendMessage("pri(accounts.taoAppBackup.read)", { backup, password }),
+  taoAppBackupImport: (backup, password, ids) =>
+    messageService.sendMessage("pri(accounts.taoAppBackup.import)", { backup, password, ids }),
+  accountExportQuantumRecovery: (address, password) =>
+    messageService.sendMessage("pri(accounts.export.quantumRecovery)", { address, password }),
   accountExportAll: (password, exportPw) =>
     messageService.sendMessage("pri(accounts.export.all)", { password, exportPw }),
   accountTaostatsAppImport: (address, password, pin) =>

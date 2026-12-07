@@ -107,10 +107,7 @@ const AccountsContextMenu = () => {
           <TooltipTrigger asChild>
             <ContextMenuTrigger asChild>
               <PortfolioToolbarButton
-                className={classNames(
-                  "size-[36px]",
-                  !IS_POPUP && "@2xl:size-[44px]",
-                )}
+                className={classNames("size-[36px]", !IS_POPUP && "@2xl:size-[44px]")}
               >
                 <DotsHorizontal />
               </PortfolioToolbarButton>

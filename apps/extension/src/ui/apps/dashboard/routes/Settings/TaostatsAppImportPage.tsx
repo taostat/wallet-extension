@@ -1,7 +1,7 @@
 import { classNames } from "@taostats-wallet/util"
-import { Account, isAccountOfType } from "extension-core"
 import { Eye } from "@untitledui/icons/Eye"
 import { EyeOff } from "@untitledui/icons/EyeOff"
+import { Account, isAccountOfType } from "extension-core"
 import { FC, useCallback, useEffect, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useNavigate } from "react-router-dom"
@@ -259,10 +259,7 @@ const UnlockAndGenerate: FC<{
   )
 }
 
-const SafetyStep: FC<{ onContinue: () => void; onBack: () => void }> = ({
-  onContinue,
-  onBack,
-}) => {
+const SafetyStep: FC<{ onContinue: () => void; onBack: () => void }> = ({ onContinue, onBack }) => {
   const { t } = useTranslation()
 
   return (

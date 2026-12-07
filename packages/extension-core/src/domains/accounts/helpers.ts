@@ -3,19 +3,24 @@ import { DotNetwork, Network } from "@taostats-wallet/chaindata-provider"
 import {
   AccountPlatform,
   getAccountPlatformFromAddress,
+  getQuantumCurveScheme,
   isAddressEqual,
+  isRotatingQuantumCurve,
   KeypairCurve,
+  QuantumScheme,
 } from "@taostats-wallet/crypto"
 import {
   Account,
   getAccountGenesisHash,
   isAccountAddressEthereum,
   isAccountAddressSs58,
+  isAccountBittensorQuantum,
   isAccountLedgerPolkadotGeneric,
   isAccountPlatformPolkadot,
 } from "@taostats-wallet/keyring"
 import { log } from "extension-shared"
 
+import { isBittensorNetworkId } from "../bittensor/constants"
 import { getAccountKeypairType } from "../keyring/getKeypairTypeFromAccount"
 import { AccountsCatalogStore } from "./store.catalog"
 
@@ -53,6 +58,31 @@ export const sortAccounts =
     return sorted
   }
 
+/**
+ * What a dapp sees of a Bittensor quantum-resistant account. `type` is its signing scheme, and
+ * `accountMode` is "standard" (fixed key) or "hashed" (rotating keys). These are subtensor's terms.
+ * See docs/bittensor-quantum-dapps.md.
+ */
+export type InjectedQuantumAccountInfo = {
+  type: QuantumScheme
+  accountMode: "standard" | "hashed"
+}
+
+/**
+ * An account as dapps see it. Quantum-resistant accounts carry their real type, which polkadot.js
+ * doesn't know, so dapps that only handle polkadot.js's types leave them out.
+ */
+export type TaostatsInjectedAccount =
+  | InjectedAccount
+  | (Omit<InjectedAccount, "type"> & InjectedQuantumAccountInfo)
+
+const getInjectedQuantumAccountInfo = (account: Account): InjectedQuantumAccountInfo | null => {
+  if (!isAccountBittensorQuantum(account)) return null
+  const type = getQuantumCurveScheme(account.curve)
+  if (!type) throw new Error("Unsupported account type")
+  return { type, accountMode: isRotatingQuantumCurve(account.curve) ? "hashed" : "standard" }
+}
+
 const getInjectedAccountType = (account: Account): InjectedAccount["type"] => {
   if (isAccountAddressEthereum(account)) return "ethereum"
   // some dapps pass only sr25519 as filter
@@ -63,12 +93,13 @@ const getInjectedAccountType = (account: Account): InjectedAccount["type"] => {
 export const getPjsInjectedAccount = (
   account: Account,
   options = { includePortalOnlyInfo: false },
-): InjectedAccount | (InjectedAccount & { readonly: boolean; partOfPortfolio: boolean }) => {
+):
+  | TaostatsInjectedAccount
+  | (TaostatsInjectedAccount & { readonly: boolean; partOfPortfolio: boolean }) => {
   const genesisHash = getAccountGenesisHash(account)
-  return {
+  const injected = {
     address: account.address,
     name: account.name,
-    type: getInjectedAccountType(account),
     ...(genesisHash ? { genesisHash } : {}),
     ...(options.includePortalOnlyInfo
       ? {
@@ -77,6 +108,10 @@ export const getPjsInjectedAccount = (
         }
       : {}),
   }
+
+  const quantum = getInjectedQuantumAccountInfo(account)
+  if (quantum) return { ...injected, ...quantum }
+  return { ...injected, type: getInjectedAccountType(account) }
 }
 
 export const filterAccountsByAddresses =
@@ -135,6 +170,15 @@ export const getDerivationPathForCurve = (curve: KeypairCurve, accountIndex?: nu
     case "sr25519":
       return typeof accountIndex === "number" ? `//${accountIndex}` : ""
 
+    // one account per recovery phrase
+    case "bittensor-mldsa65":
+    case "bittensor-mldsa65-rotating":
+    case "bittensor-falcon512":
+    case "bittensor-falcon512-rotating":
+    case "bittensor-falcon1024":
+    case "bittensor-falcon1024-rotating":
+      return ""
+
     default:
       throw Error("Not implemented")
   }
@@ -152,6 +196,8 @@ export const isCurveCompatibleWithChain = (
 const isAccountCompatibleWithDotNetwork = (chain: DotNetwork, account: Account) => {
   // except ethereum ledger accounts which can't sign substrate payloads
   if (account.type === "ledger-ethereum") return false
+  // quantum-resistant accounts only exist on Bittensor
+  if (isAccountBittensorQuantum(account)) return isBittensorNetworkId(chain.id)
 
   // check if account is compatible with chain specifics
   const genesisHash = getAccountGenesisHash(account)

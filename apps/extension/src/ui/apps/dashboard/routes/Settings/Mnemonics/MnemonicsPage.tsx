@@ -171,10 +171,7 @@ const MnemonicRow: FC<{ mnemonic: Mnemonic }> = ({ mnemonic }) => {
               {isVerifier(mnemonic.id) && <PolkadotVaultIcon className="text-fg-brand shrink-0" />}
             </div>
             <div
-              className={classNames(
-                "text-fg-secondary flex items-center gap-1",
-                subtitleClassName,
-              )}
+              className={classNames("text-fg-secondary flex items-center gap-1", subtitleClassName)}
             >
               <AccountsStack accounts={accounts} />
               <div>{t("used by {{count}} accounts", { count: accounts.length })}</div>
@@ -185,10 +182,7 @@ const MnemonicRow: FC<{ mnemonic: Mnemonic }> = ({ mnemonic }) => {
           <div style={actionsStyle} className="h-9 shrink-0" />
           <AccordionIcon isOpen={isOpen} className="text-fg-tertiary shrink-0 text-lg" />
         </button>
-        <div
-          ref={refActions}
-          className="absolute inset-y-0 right-12 flex flex-col justify-center"
-        >
+        <div ref={refActions} className="absolute inset-y-0 right-12 flex flex-col justify-center">
           <div className="relative flex items-center gap-3">
             {!mnemonic.confirmed && (
               <button
@@ -204,21 +198,25 @@ const MnemonicRow: FC<{ mnemonic: Mnemonic }> = ({ mnemonic }) => {
               <ContextMenuTrigger className="hover:bg-secondary active:hover:bg-secondary hover:text-fg-primary text-fg-secondary rounded p-1">
                 <DotsHorizontal className="text-lg" />
               </ContextMenuTrigger>
-            <ContextMenuContent>
-              <ContextMenuActionItem label={t("Rename")} icon={Edit01} onClick={handleRenameClick} />
-              <ContextMenuActionItem
-                label={t("Backup")}
-                icon={mnemonic.confirmed ? Download01 : AlertCircle}
-                onClick={handleBackupClick}
-              />
-              <ContextMenuActionItem
-                label={t("Delete")}
-                icon={Trash01}
-                destructive
-                disabled={!canDelete(mnemonic.id)}
-                onClick={handleDeleteClick}
-              />
-            </ContextMenuContent>
+              <ContextMenuContent>
+                <ContextMenuActionItem
+                  label={t("Rename")}
+                  icon={Edit01}
+                  onClick={handleRenameClick}
+                />
+                <ContextMenuActionItem
+                  label={t("Backup")}
+                  icon={mnemonic.confirmed ? Download01 : AlertCircle}
+                  onClick={handleBackupClick}
+                />
+                <ContextMenuActionItem
+                  label={t("Delete")}
+                  icon={Trash01}
+                  destructive
+                  disabled={!canDelete(mnemonic.id)}
+                  onClick={handleDeleteClick}
+                />
+              </ContextMenuContent>
             </ContextMenu>
           </div>
         </div>

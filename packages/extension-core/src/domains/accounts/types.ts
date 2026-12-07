@@ -4,6 +4,7 @@ import type {
   ResponseAccountExport,
   ResponseAccountsExport,
 } from "@polkadot/extension-base/background/types"
+import type { QuantumCurve } from "@taostats-wallet/crypto"
 import { KeyringPair$Json } from "@polkadot/keyring/types"
 import { TokenId } from "@taostats-wallet/chaindata-provider"
 import { KeypairCurve } from "@taostats-wallet/crypto"
@@ -16,6 +17,9 @@ import {
 import { HexString } from "@taostats-wallet/util"
 
 import type { RequestAccountsCatalogAction, Trees } from "./helpers.catalog"
+import type { QuantumRecovery } from "./quantumRecovery"
+import type { SubstrateSecretCurve } from "./substrateSecret"
+import type { TaoAppBackupAccount } from "./taoAppBackup"
 import { Address } from "../../types/base"
 
 export type { RequestAccountsCatalogAction } from "./helpers.catalog"
@@ -153,6 +157,16 @@ export interface RequestAccountExport {
   exportPw: string
 }
 
+export interface RequestAccountExportQuantumRecovery {
+  address: string
+  password: string
+}
+
+export interface ResponseAccountExportQuantumRecovery {
+  /** a recovery export: the account type with its recovery phrase, or its seed if it has none */
+  exported: string
+}
+
 export interface RequestAccountExportAll {
   password: string
   exportPw: string
@@ -191,7 +205,50 @@ export type RequestAddressLookupByMnemonicId = {
   derivationPath: string
   curve: KeypairCurve
 }
-export type RequestAddressLookup = RequestAddressLookupByMnemonic | RequestAddressLookupByMnemonicId
+/** The address a quantum-resistant recovery (a seed, a phrase or a recovery export) gives */
+export type RequestAddressLookupByQuantumRecovery = {
+  type: "quantumRecovery"
+  recovery: QuantumRecovery
+  curve: QuantumCurve
+}
+/** The address a raw sr25519 or ed25519 key (a hex seed or secret key) gives */
+export type RequestAddressLookupBySubstrateSecret = {
+  type: "substrateSecret"
+  secret: string
+  curve: SubstrateSecretCurve
+}
+export type RequestAddressLookup =
+  | RequestAddressLookupByMnemonic
+  | RequestAddressLookupByMnemonicId
+  | RequestAddressLookupByQuantumRecovery
+  | RequestAddressLookupBySubstrateSecret
+
+export type RequestAddAccountSubstrateSecret = {
+  name: string
+  secret: string
+  curve: SubstrateSecretCurve
+}
+
+export type RequestAddAccountQuantumRecovery = {
+  name: string
+  recovery: QuantumRecovery
+  curve: QuantumCurve
+}
+
+export type RequestTaoAppBackupRead = {
+  /** the .tawb file's content */
+  backup: string
+  password: string
+}
+
+export type ResponseTaoAppBackupRead = {
+  accounts: (TaoAppBackupAccount & { exists: boolean })[]
+}
+
+export type RequestTaoAppBackupImport = RequestTaoAppBackupRead & {
+  /** the backup's account ids to import */
+  ids: string[]
+}
 
 export type RequestNextDerivationPath = {
   mnemonicId: string
@@ -211,10 +268,18 @@ export interface AccountsMessages {
   "pri(accounts.add.external)": [RequestAddAccountExternal, string[]]
   "pri(accounts.add.derive)": [RequestAddAccountDerive, string[]]
   "pri(accounts.add.keypair)": [RequestAddAccountKeypair, string[]]
+  "pri(accounts.add.quantumRecovery)": [RequestAddAccountQuantumRecovery, string]
+  "pri(accounts.add.substrateSecret)": [RequestAddAccountSubstrateSecret, string]
+  "pri(accounts.taoAppBackup.read)": [RequestTaoAppBackupRead, ResponseTaoAppBackupRead]
+  "pri(accounts.taoAppBackup.import)": [RequestTaoAppBackupImport, string[]]
   "pri(accounts.create.json)": [RequestAccountCreateFromJson, string[]] // TODO use add.keypair instead
   "pri(accounts.forget)": [RequestAccountForget, boolean]
   "pri(accounts.export)": [RequestAccountExport, ResponseAccountExport]
   "pri(accounts.export.all)": [RequestAccountExportAll, ResponseAccountsExport]
+  "pri(accounts.export.quantumRecovery)": [
+    RequestAccountExportQuantumRecovery,
+    ResponseAccountExportQuantumRecovery,
+  ]
   "pri(accounts.taostatsAppImport)": [
     RequestAccountTaostatsAppImport,
     ResponseAccountTaostatsAppImport,

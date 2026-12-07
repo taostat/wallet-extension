@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react"
 import React from "react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import { useBittensorRegistration } from "../../Account/BittensorRegistration/useBittensorRegistration"
 import { ChainFormatButton } from "../CopyAddressChainForm"
 import { ChainFormat } from "../CopyAddressFormatPickerDrawer"
 import { useCopyAddressWizard } from "../useCopyAddressWizard"
@@ -40,6 +41,10 @@ vi.mock("@ui/state", () => ({
   useRemoteConfig: vi.fn(),
 }))
 
+vi.mock("../../Account/BittensorRegistration/useBittensorRegistration", () => ({
+  useBittensorRegistration: vi.fn(),
+}))
+
 vi.mock("../../Networks/NetworkLogo", () => ({
   NetworkLogo: function MockNetworkLogo() {
     return null
@@ -63,6 +68,9 @@ describe("ChainFormatButton", () => {
       setChainId: mockSetChainId,
       copySpecific: mockCopySpecific,
     } as unknown as ReturnType<typeof useCopyAddressWizard>)
+    vi.mocked(useBittensorRegistration).mockReturnValue("not-needed")
+    mockSetChainId.mockClear()
+    mockCopySpecific.mockClear()
   })
 
   it("names the QR and copy controls and selects the chain for the QR", () => {
@@ -82,5 +90,26 @@ describe("ChainFormatButton", () => {
     fireEvent.click(qrButton)
 
     expect(mockSetChainId).toHaveBeenCalledWith("polkadot")
+  })
+
+  it("shows how to register an unregistered rotating account instead of copying its address", () => {
+    vi.mocked(useBittensorRegistration).mockReturnValue("unregistered")
+    const format: ChainFormat = {
+      key: "bittensor",
+      chainId: "bittensor",
+      prefix: 42,
+      name: "Bittensor",
+      address: "5Fuw396EmC877oPz39aopWXWdEwdJ3KkmYVzpWsDcPTsoy8d",
+    }
+
+    render(<ChainFormatButton format={format} />)
+
+    expect(screen.getByText("Register this account first")).toBeTruthy()
+    expect(screen.queryByText(/5Fuw39/)).toBeNull()
+
+    fireEvent.click(screen.getByRole("button", { name: "Copy to clipboard" }))
+
+    expect(mockCopySpecific).not.toHaveBeenCalled()
+    expect(mockSetChainId).toHaveBeenCalledWith("bittensor")
   })
 })

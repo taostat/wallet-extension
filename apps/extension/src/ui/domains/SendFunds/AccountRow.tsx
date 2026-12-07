@@ -7,7 +7,7 @@ import { AccountType } from "extension-core"
 import { useMemo } from "react"
 
 import { useFormattedAddress } from "@ui/hooks/useFormattedAddress"
-import { useSelectedCurrency } from "@ui/state"
+import { useAccountByAddress, useSelectedCurrency } from "@ui/state"
 
 import { AccountIcon } from "../Account/AccountIcon"
 import { AccountTypeIcon } from "../Account/AccountTypeIcon"
@@ -22,6 +22,10 @@ type AccountRowAccount = {
   genesisHash?: `0x${string}` | null
   balance?: Balance | undefined
   total?: number
+  /** shown in place of the address of an account that can't be picked */
+  disabledReason?: string
+  /** shown in place of the address */
+  subtitle?: string
 }
 
 type AccountRowProps = {
@@ -51,6 +55,7 @@ export const AccountRow = ({
   className,
   onClear,
 }: AccountRowProps) => {
+  const walletAccount = useAccountByAddress(account.address)
   const formattedAddress = useFormattedAddress(account?.address, genesisHash ?? account.genesisHash)
 
   const displayAddress = useMemo(
@@ -84,9 +89,15 @@ export const AccountRow = ({
                 <Address address={displayAddress} startCharCount={6} endCharCount={6} noTooltip />
               )}
             </div>
-            <AccountTypeIcon type={account.type} className="text-fg-brand" />
+            <AccountTypeIcon account={walletAccount} className="text-fg-brand" />
           </div>
-          <Address className="text-fg-secondary text-xs" address={displayAddress} />
+          {account.disabledReason || account.subtitle ? (
+            <div className="text-fg-secondary text-xs">
+              {account.disabledReason ?? account.subtitle}
+            </div>
+          ) : (
+            <Address className="text-fg-secondary text-xs" address={displayAddress} />
+          )}
         </div>
         {selected && <CheckCircle className="ml-1.5 inline shrink-0" />}
         {onClear && (

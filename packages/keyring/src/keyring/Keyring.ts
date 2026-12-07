@@ -7,12 +7,18 @@ import {
   entropyToMnemonic,
   entropyToSeed,
   getPublicKeyFromSecret,
+  getQuantumCurveProfile,
+  getRotatingQuantumDescriptor,
+  hex,
   isAddressEqual,
+  isQuantumCurve,
+  isRotatingQuantumCurve,
   isValidMnemonic,
   KeypairCurve,
   mnemonicToEntropy,
   normalizeAddress,
   utf8,
+  whenBittensorCoreLoaded,
 } from "@taostats-wallet/crypto"
 
 import type { Account, Mnemonic } from "../types"
@@ -309,6 +315,7 @@ export class Keyring {
       mnemonicId,
       derivationPath,
       createdAt: Date.now(),
+      ...getMlDsaDescriptorField(curve, pair.secretKey),
     }
 
     this.#data.accounts.push(account)
@@ -321,6 +328,8 @@ export class Keyring {
     password: string,
   ): Promise<Account> {
     await this.checkPassword(password)
+    // quantum-resistant keys come from the WASM module, which the background script loads at startup
+    if (isQuantumCurve(curve)) await whenBittensorCoreLoaded()
 
     const publicKey = getPublicKeyFromSecret(secretKey, curve)
     const encoding = addressEncodingFromCurve(curve)
@@ -335,6 +344,7 @@ export class Keyring {
       address: normalizeAddress(address),
       secretKey: await encryptData(secretKey, password),
       createdAt: Date.now(),
+      ...getMlDsaDescriptorField(curve, secretKey),
     }
 
     this.#data.accounts.push(account)
@@ -371,6 +381,14 @@ export class Keyring {
 
     return pair.address
   }
+}
+
+/** A rotating account keeps its descriptor, which it registers with and its receiving address encodes */
+const getMlDsaDescriptorField = (curve: KeypairCurve, secretKey: Uint8Array) => {
+  const profile = getQuantumCurveProfile(curve)
+  if (!profile || !isRotatingQuantumCurve(curve)) return {}
+  const descriptor = getRotatingQuantumDescriptor(secretKey, profile)
+  return { mlDsaDescriptor: `0x${hex.encode(descriptor)}` as const }
 }
 
 const oneWayHash = (bytes: Uint8Array | string) => {

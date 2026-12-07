@@ -1,5 +1,10 @@
 import { yupResolver } from "@hookform/resolvers/yup"
-import { AccountPlatform, isAddressEqual } from "@taostats-wallet/crypto"
+import {
+  AccountPlatform,
+  isAddressEqual,
+  isQuantumCurve,
+  KeypairCurve,
+} from "@taostats-wallet/crypto"
 import { classNames, isTruthy } from "@taostats-wallet/util"
 import {
   getDefaultCurveForAccountPlatform,
@@ -13,6 +18,7 @@ import { useTranslation } from "react-i18next"
 import { useNavigate } from "react-router-dom"
 import {
   Button,
+  Checkbox,
   FormFieldContainer,
   FormFieldInputText,
   FormFieldTextarea,
@@ -27,6 +33,12 @@ import { notify, notifyUpdate } from "@taostats/components/Notifications"
 import { Spacer } from "@taostats/components/Spacer"
 import { api } from "@ui/api"
 import { AccountIcon } from "@ui/domains/Account/AccountIcon"
+import {
+  DEFAULT_QUANTUM_RESISTANT_CURVE,
+  QuantumResistantCurve,
+  QuantumResistantKeyTypeSelector,
+} from "@ui/domains/Account/QuantumResistantKeyTypeSelector"
+import { useAcceptedQuantumProfiles } from "@ui/domains/Account/useAcceptedQuantumProfiles"
 import { useAccounts } from "@ui/state"
 
 import { BackToAddAccountButton } from "../BackToAddAccountButton"
@@ -41,9 +53,28 @@ const cleanupMnemonic = (input = "") =>
     .filter(isTruthy) //remove empty strings
     .join(" ")
 
+const countWords = (mnemonic = "") => cleanupMnemonic(mnemonic).split(" ").filter(isTruthy).length
+
+// Bittensor quantum-resistant account (ML-DSA or Falcon): one per 24-word phrase and type, no
+// derivation path. Otherwise sr25519, or ed25519 for accounts other wallets made with it.
+const getCurve = (
+  platform: AccountPlatform,
+  quantumResistant: boolean | undefined,
+  quantumResistantCurve: QuantumResistantCurve | undefined,
+  ed25519?: boolean,
+): KeypairCurve =>
+  quantumResistant
+    ? (quantumResistantCurve ?? DEFAULT_QUANTUM_RESISTANT_CURVE)
+    : ed25519 && platform === "polkadot"
+      ? "ed25519"
+      : getDefaultCurveForAccountPlatform(platform)
+
 type FormData = {
   name: string
   platform: AccountPlatform
+  quantumResistant: boolean
+  quantumResistantCurve: QuantumResistantCurve
+  ed25519: boolean
   mnemonic: string
   mode: AccountAddDerivationMode
   derivationPath: string
@@ -51,6 +82,7 @@ type FormData = {
 
 export const AccountAddMnemonicForm = () => {
   const { t } = useTranslation()
+  const acceptedQuantumProfiles = useAcceptedQuantumProfiles()
 
   const { data, updateData, onSuccess } = useAccountAddMnemonic()
   const navigate = useNavigate()
@@ -64,6 +96,12 @@ export const AccountAddMnemonicForm = () => {
         .object({
           name: yup.string().trim().required(" "),
           platform: yup.mixed<AccountPlatform>().oneOf(SUPPORTED_ACCOUNT_PLATFORMS).defined(),
+          quantumResistant: yup.boolean().defined(),
+          quantumResistantCurve: yup
+            .mixed<QuantumResistantCurve>()
+            .test((curve) => !!curve && isQuantumCurve(curve))
+            .defined(),
+          ed25519: yup.boolean().defined(),
           mode: yup
             .mixed<AccountAddDerivationMode>((v): v is AccountAddDerivationMode =>
               ["first", "custom", "multi"].includes(v),
@@ -81,11 +119,25 @@ export const AccountAddMnemonicForm = () => {
         })
         .required()
         .test("account-exists", t("Account exists"), async (val, ctx) => {
-          const { mnemonic, platform, derivationPath, mode } = val as FormData
+          const {
+            mnemonic,
+            platform,
+            quantumResistant,
+            quantumResistantCurve,
+            ed25519,
+            derivationPath,
+            mode,
+          } = val as FormData
           if (!platform || !mnemonic) return false
           if (mode === "multi") return true
 
-          const curve = getDefaultCurveForAccountPlatform(platform)
+          if (quantumResistant && countWords(mnemonic) !== 24)
+            return ctx.createError({
+              path: "mnemonic",
+              message: t("Quantum-resistant accounts need a 24-word recovery phrase"),
+            })
+
+          const curve = getCurve(platform, quantumResistant, quantumResistantCurve, ed25519)
           if (!curve) return false
 
           let address: string
@@ -117,21 +169,31 @@ export const AccountAddMnemonicForm = () => {
     watch,
     formState: { errors, isValid, isSubmitting },
   } = useForm<FormData>({
-    defaultValues: data as FormData,
+    defaultValues: {
+      quantumResistant: false,
+      quantumResistantCurve: DEFAULT_QUANTUM_RESISTANT_CURVE,
+      ed25519: data.curve === "ed25519",
+      ...data,
+    } as FormData,
     mode: "onChange",
     resolver: yupResolver(schema),
   })
 
-  const { platform, mnemonic, mode, derivationPath } = watch()
+  const {
+    platform,
+    quantumResistant,
+    quantumResistantCurve,
+    ed25519,
+    mnemonic,
+    mode,
+    derivationPath,
+  } = watch()
   const curve = useMemo(
-    () => (platform ? getDefaultCurveForAccountPlatform(platform) : null),
-    [platform],
+    () => (platform ? getCurve(platform, quantumResistant, quantumResistantCurve, ed25519) : null),
+    [platform, quantumResistant, quantumResistantCurve, ed25519],
   )
 
-  const words = useMemo(
-    () => cleanupMnemonic(mnemonic).split(" ").filter(isTruthy).length ?? 0,
-    [mnemonic],
-  )
+  const words = useMemo(() => countWords(mnemonic), [mnemonic])
 
   const [targetAddress, setTargetAddress] = useState<string>()
 
@@ -157,8 +219,17 @@ export const AccountAddMnemonicForm = () => {
   }, [derivationPath, isValid, mnemonic, curve])
 
   const submit = useCallback(
-    async ({ platform, name, mnemonic, mode, derivationPath }: FormData) => {
-      const curve = getDefaultCurveForAccountPlatform(platform)
+    async ({
+      platform,
+      quantumResistant,
+      quantumResistantCurve,
+      ed25519,
+      name,
+      mnemonic,
+      mode,
+      derivationPath,
+    }: FormData) => {
+      const curve = getCurve(platform, quantumResistant, quantumResistantCurve, ed25519)
       if (!curve) return
 
       updateData({ name, mnemonic, mode, derivationPath, curve })
@@ -219,6 +290,22 @@ export const AccountAddMnemonicForm = () => {
     [setValue, platform],
   )
 
+  const handleQuantumResistantChange = useCallback(
+    (checked: boolean) => {
+      setValue("quantumResistant", checked, { shouldValidate: true })
+      // one account per phrase, at no derivation path
+      setValue("mode", "first", { shouldValidate: true })
+      setValue(
+        "derivationPath",
+        getDerivationPathForCurve(getCurve(platform, checked, undefined)),
+        {
+          shouldValidate: true,
+        },
+      )
+    },
+    [setValue, platform],
+  )
+
   useEffect(() => {
     return () => {
       setValue("mnemonic", "")
@@ -259,7 +346,11 @@ export const AccountAddMnemonicForm = () => {
           </FormFieldContainer>
           <FormFieldTextarea
             {...register("mnemonic")}
-            placeholder={t("Enter your 12 or 24 word recovery phrase")}
+            placeholder={
+              quantumResistant
+                ? t("Enter your 24 word recovery phrase")
+                : t("Enter your 12 or 24 word recovery phrase")
+            }
             rows={5}
             data-lpignore
             spellCheck={false}
@@ -272,21 +363,73 @@ export const AccountAddMnemonicForm = () => {
             </div>
           </div>
           <Spacer small />
-          <DerivationModeDropdown value={mode} onChange={handleModeChange} />
-          <FormFieldContainer
-            className={classNames("mt-1", mode !== "custom" && "invisible")}
-            error={errors.derivationPath?.message}
+          <Checkbox
+            checked={!!quantumResistant}
+            onChange={(e) => handleQuantumResistantChange(e.target.checked)}
+            className="text-fg-secondary hover:text-fg-secondary text-sm"
           >
-            <FormFieldInputText
-              {...register("derivationPath")}
-              placeholder={platform === "ethereum" ? "m/44'/60'/0'/0/0" : "//0"}
-              spellCheck={false}
-              autoComplete="off"
-              className="font-mono"
-              data-lpignore
-            />
-          </FormFieldContainer>
+            {t("Quantum-resistant account")}
+          </Checkbox>
+          {quantumResistant && (
+            <>
+              <p className="text-fg-secondary mt-1 text-xs">
+                {t(
+                  "Signs with ML-DSA or Falcon and works on Bittensor only, with higher fees. It can't sign messages, and some dapps don't support it.",
+                )}
+              </p>
+              <QuantumResistantKeyTypeSelector
+                className="mt-3"
+                value={quantumResistantCurve}
+                onChange={(curve) =>
+                  setValue("quantumResistantCurve", curve, { shouldValidate: true })
+                }
+                accepted={acceptedQuantumProfiles}
+              />
+              <p className="text-fg-secondary mt-2 text-xs">
+                {t(
+                  'Choose the key type you originally used (btcli calls rotating accounts "hashed"). The same recovery phrase gives a different address for each key type, and for a standard account.',
+                )}
+              </p>
+            </>
+          )}
+          {!quantumResistant && platform === "polkadot" && (
+            <>
+              <Checkbox
+                checked={!!ed25519}
+                onChange={(e) => setValue("ed25519", e.target.checked, { shouldValidate: true })}
+                className="text-fg-secondary hover:text-fg-secondary mt-3 text-sm"
+              >
+                {t("ed25519 account")}
+              </Checkbox>
+              {ed25519 && (
+                <p className="text-fg-secondary mt-1 text-xs">
+                  {t(
+                    "For accounts another wallet, such as tao.app, created with ed25519 keys. The same recovery phrase gives a different address for each key type.",
+                  )}
+                </p>
+              )}
+            </>
+          )}
           <Spacer small />
+          {!quantumResistant && (
+            <>
+              <DerivationModeDropdown value={mode} onChange={handleModeChange} />
+              <FormFieldContainer
+                className={classNames("mt-1", mode !== "custom" && "invisible")}
+                error={errors.derivationPath?.message}
+              >
+                <FormFieldInputText
+                  {...register("derivationPath")}
+                  placeholder={platform === "ethereum" ? "m/44'/60'/0'/0/0" : "//0"}
+                  spellCheck={false}
+                  autoComplete="off"
+                  className="font-mono"
+                  data-lpignore
+                />
+              </FormFieldContainer>
+              <Spacer small />
+            </>
+          )}
         </div>
         <div className="mt-0.5 flex w-full justify-between">
           <BackToAddAccountButton methodType="new" />
@@ -294,7 +437,7 @@ export const AccountAddMnemonicForm = () => {
             className="w-[240px]"
             type="submit"
             primary
-            disabled={!isValid}
+            disabled={!isValid || (quantumResistant && acceptedQuantumProfiles?.length === 0)}
             processing={isSubmitting}
             data-testid="account-add-mnemonic-import-button"
           >

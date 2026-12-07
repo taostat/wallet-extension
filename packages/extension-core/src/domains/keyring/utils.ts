@@ -1,5 +1,5 @@
 import { captureException } from "@sentry/browser"
-import { KeypairCurve } from "@taostats-wallet/crypto"
+import { isQuantumCurve, KeypairCurve } from "@taostats-wallet/crypto"
 import { log } from "extension-shared"
 import { Err, Ok, Result } from "ts-results"
 
@@ -27,6 +27,9 @@ export const getNextDerivationPathForMnemonicId = async (
   try {
     const password = await passwordStore.getPassword()
     if (!password) throw new Error("Not logged in")
+
+    // one account per recovery phrase, with no derivation path
+    if (isQuantumCurve(curve)) return Ok("")
 
     const allAccounts = await keyringStore.getAccounts()
     const allAddresses = allAccounts.map(({ address }) => address)

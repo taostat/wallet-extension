@@ -1,5 +1,5 @@
 import { KeypairType } from "@polkadot/util-crypto/types"
-import { isEthereumAddress } from "@taostats-wallet/crypto"
+import { isEthereumAddress, isQuantumCurve } from "@taostats-wallet/crypto"
 import { Account } from "@taostats-wallet/keyring"
 
 // unsafe, use only when injecting accounts into Polkadot dapps
@@ -8,6 +8,8 @@ export const getAccountKeypairType = (account: Account): KeypairType => {
     case "keypair":
       if (["ed25519", "sr25519", "ecdsa", "ethereum"].includes(account.curve))
         return account.curve as KeypairType
+      // dapp libraries drop accounts of any other type
+      if (isQuantumCurve(account.curve)) return "sr25519"
       throw new Error(`Unsupported account curve '${account.curve}'`)
     case "ledger-ethereum":
       return "ethereum"

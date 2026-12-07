@@ -7,7 +7,7 @@ import { FC, ReactNode, useCallback, useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useFormattedAddress } from "@ui/hooks/useFormattedAddress"
-import { useBalances, useSelectedCurrency, useToken } from "@ui/state"
+import { useAccountByAddress, useBalances, useSelectedCurrency, useToken } from "@ui/state"
 
 import { AccountIcon } from "../../Account/AccountIcon"
 import { AccountTypeIcon } from "../../Account/AccountTypeIcon"
@@ -72,6 +72,7 @@ const AccountRow: FC<AccountRowProps> = ({
   token,
   disabled,
 }) => {
+  const walletAccount = useAccountByAddress(account.address)
   const formattedAddress = useFormattedAddress(
     account?.address,
     genesisHash ?? account?.genesisHash,
@@ -107,7 +108,7 @@ const AccountRow: FC<AccountRowProps> = ({
                 <Address address={displayAddress} startCharCount={6} endCharCount={6} noTooltip />
               )}
             </div>
-            <AccountTypeIcon type={account.type} className="text-fg-brand" />
+            <AccountTypeIcon account={walletAccount} className="text-fg-brand" />
           </div>
           <Address className="text-fg-secondary text-xs" address={displayAddress} />
         </div>

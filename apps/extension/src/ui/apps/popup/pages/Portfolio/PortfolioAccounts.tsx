@@ -10,9 +10,7 @@ import { Settings01 } from "@untitledui/icons/Settings01"
 import {
   Account,
   AccountsCatalogTree,
-  AccountType,
   getAccountGenesisHash,
-  getAccountSignetUrl,
   isAccountPortfolio,
   TreeFolder,
   TreeItem,
@@ -27,13 +25,13 @@ import { SearchInput } from "@taostats/components/SearchInput"
 import { SuspenseTracker } from "@taostats/components/SuspenseTracker"
 import { api } from "@ui/api"
 import { AnalyticsPage, sendAnalyticsEvent } from "@ui/api/analytics"
-import { DashboardPortfolioHeader } from "@ui/domains/Portfolio/DashboardPortfolioHeader"
 import { AccountFolderIcon } from "@ui/domains/Account/AccountFolderIcon"
 import { AccountIconCopyAddressButton } from "@ui/domains/Account/AccountIconCopyAddressButton"
 import { AccountTypeIcon } from "@ui/domains/Account/AccountTypeIcon"
 import { Address } from "@ui/domains/Account/Address"
 import { CurrentAccountAvatar } from "@ui/domains/Account/CurrentAccountAvatar"
 import { Fiat } from "@ui/domains/Asset/Fiat"
+import { DashboardPortfolioHeader } from "@ui/domains/Portfolio/DashboardPortfolioHeader"
 import { GetStarted } from "@ui/domains/Portfolio/GetStarted/GetStarted"
 import { PortfolioAccountRow } from "@ui/domains/Portfolio/PortfolioAccountRow"
 import { PortfolioToolbarButton } from "@ui/domains/Portfolio/PortfolioToolbarButton"
@@ -78,9 +76,8 @@ type AccountAccountOption = {
   address: string
   total?: number
   genesisHash?: `0x${string}` | null
-  accountType?: AccountType
+  account?: Account
   isPortfolio?: boolean
-  signetUrl?: string
   searchContent: string
 }
 
@@ -126,11 +123,7 @@ const AccountButton: FC<{ option: AccountAccountOption }> = ({ option }) => {
         label={
           <div className="flex w-full items-center gap-1">
             <div className="truncate">{option.name}</div>
-            <AccountTypeIcon
-              className="text-fg-brand shrink-0"
-              type={option.accountType}
-              signetUrl={option.signetUrl}
-            />
+            <AccountTypeIcon className="text-fg-brand shrink-0" account={option.account} />
           </div>
         }
         logo={<div className="size-10 shrink-0" />}
@@ -381,9 +374,8 @@ export const PortfolioAccounts = () => {
               address: item.address,
               total: balanceTotals[item.address] ?? 0,
               genesisHash: getAccountGenesisHash(account),
-              accountType: account?.type,
+              account,
               isPortfolio: isAccountPortfolio(account),
-              signetUrl: getAccountSignetUrl(account),
               searchContent: getSearchContent(account),
             }
           : {

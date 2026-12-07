@@ -9,6 +9,11 @@ export type TransactionStatus = "unknown" | "pending" | "success" | "error" | "r
 
 export type WatchTransactionOptions = {
   siteUrl?: string
+  /**
+   * The signed extrinsic's hash, when it can't be rebuilt from the payload and signature
+   * (Bittensor ML-DSA accounts, whose proof is in the signer field)
+   */
+  extrinsicHash?: `0x${string}`
   notifications?: boolean
   /**
    * Used to store extra information about this tx.
