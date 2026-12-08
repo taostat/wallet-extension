@@ -11,43 +11,55 @@ import { useCallback, useEffect, useMemo } from "react"
 
 import { provideContext } from "@taostats/util/provideContext"
 import { api } from "@ui/api"
+import { getQuantumProfile } from "@ui/hooks/sapi/getQuantumProfile"
 import { useBalancesHydrate, useNetworkByGenesisHash } from "@ui/state"
 import { getExtrinsicDispatchInfo } from "@ui/util/getExtrinsicDispatchInfo"
 
 import { useSubstratePayloadMetadataSuspense } from "../../../hooks/useSubstratePayloadMetadata"
 import { useAnySigningRequest } from "./AnySignRequestContext"
+import { getSignRequestPartialFee } from "./getSignRequestPartialFee"
 
 const usePartialFee = (
   payload: SignerPayloadJSON | SignerPayloadRaw,
   extrinsic: GenericExtrinsic | null | undefined,
+  sapi: ScaleApi | null | undefined,
 ) => {
   const chain = useNetworkByGenesisHash(
     payload && isJsonPayload(payload) ? payload.genesisHash : undefined,
   )
 
   return useQuery({
-    queryKey: ["usePartialFee", payload, chain, extrinsic?.toHex()],
+    queryKey: ["usePartialFee", payload, chain, extrinsic?.toHex(), sapi?.id],
     queryFn: async () => {
       if (!payload || !chain || !extrinsic) return null
 
-      // fake sign it so fees can be queried
-      const { blockHash, address, nonce, genesisHash, specVersion, transactionVersion } =
-        payload as SignerPayloadJSON
+      const jsonPayload = payload as SignerPayloadJSON
 
-      extrinsic.signFake(address, {
-        nonce,
-        blockHash,
-        genesisHash,
-        runtimeVersion: {
-          specVersion,
-          transactionVersion,
-          // other fields aren't necessary for signing
-        } as IRuntimeVersionBase,
+      return getSignRequestPartialFee({
+        payload: jsonPayload,
+        sapi,
+        getQuantumProfile,
+        getClassicalFee: async () => {
+          // fake sign it so fees can be queried
+          const { blockHash, address, nonce, genesisHash, specVersion, transactionVersion } =
+            jsonPayload
+
+          extrinsic.signFake(address, {
+            nonce,
+            blockHash,
+            genesisHash,
+            runtimeVersion: {
+              specVersion,
+              transactionVersion,
+              // other fields aren't necessary for signing
+            } as IRuntimeVersionBase,
+          })
+
+          const { partialFee } = await getExtrinsicDispatchInfo(chain.id, extrinsic)
+
+          return BigInt(partialFee)
+        },
       })
-
-      const { partialFee } = await getExtrinsicDispatchInfo(chain.id, extrinsic)
-
-      return BigInt(partialFee)
     },
     refetchInterval: false,
     refetchOnWindowFocus: false,
@@ -160,7 +172,11 @@ const usePolkadotSigningRequestProvider = ({
 
   const chain = useNetworkByGenesisHash(jsonPayload?.genesisHash)
 
-  const { data: fee, isLoading: isLoadingFee, error: errorFee } = usePartialFee(payload, extrinsic)
+  const {
+    data: fee,
+    isLoading: isLoadingFee,
+    error: errorFee,
+  } = usePartialFee(payload, extrinsic, sapi)
 
   const approveHardware = useCallback(
     async ({ signature }: { signature: HexString }) => {
