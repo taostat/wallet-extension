@@ -190,7 +190,7 @@ export function extrinsicEventsFromRecords(
 
 /**
  * Every Intents contract on Subtensor EVM the SDK knows, of every order format (`KNOWN_SETTLERS`).
- * The SDK (1.5.1) opens a sell's order on the one its quote was priced for, which it takes from the
+ * The SDK (1.6.0) opens a sell's order on the one its quote was priced for, which it takes from the
  * Quoter (`settlerLookup`) only when it is in this list: TAO.com's 9737 contract since 2026-11-12,
  * the 16AE one for a sell sent before then.
  */

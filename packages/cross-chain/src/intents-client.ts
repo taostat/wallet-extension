@@ -19,6 +19,12 @@ export const FILL_WINDOW_SECONDS = 300
  */
 export const INTENTS_PARTNER_ID = "c36059"
 
+/**
+ * How long the SDK waits for a quote: our API's own call to TAO.com's Quoter gives up after 15 s,
+ * the SDK's default, so the SDK would otherwise give up first.
+ */
+export const QUOTER_TIMEOUT_MS = 20_000
+
 /** EVM read timeout: viem's default 10 s. The RPCs are called directly, with no proxy in between. */
 export const EVM_RPC_TIMEOUT_MS = 10_000
 
@@ -29,7 +35,10 @@ export const EVM_RPC_TIMEOUT_MS = 10_000
 const EVM_RPC_TRANSPORT = { timeout: EVM_RPC_TIMEOUT_MS, retryCount: 1, retryDelay: 1_000 }
 
 export type CreateTaoIntentsOptions = {
-  /** From `fetchCrossChainConfig` (or `DEFAULT_CROSS_CHAIN_CONFIG`). Only `evmRpcUrls` is used here. */
+  /**
+   * From `fetchCrossChainConfig` (or `defaultCrossChainConfig`). `evmRpcUrls` and `quoterUrl` are
+   * used here.
+   */
   config: CrossChainConfig
   /** Default fill window for quotes that don't pin `fillDeadline`. Defaults to `FILL_WINDOW_SECONDS`. */
   fillWindowSeconds?: number
@@ -48,6 +57,20 @@ const rpcUrlsByChainId = (evmRpcUrls: EvmRpcUrls): Record<number, string> => {
   }
   return rpcUrls
 }
+
+/** The config's quotes URL, checked again in case the config was built by hand. */
+const checkedQuoterUrl = (quoterUrl: string): string => {
+  const problem = typeof quoterUrl === "string" ? crossChainUrlProblem(quoterUrl) : "missing"
+  if (problem !== null) throw new Error(`Cross-chain: the quotes URL is unusable: ${problem}`)
+  return quoterUrl
+}
+
+/**
+ * The SDK's `fetch` (used for quote requests only), sending no cookies or other credentials. Reads
+ * the global `fetch` per call, so it is never called detached from `globalThis`.
+ */
+const fetchWithoutCredentials: typeof fetch = (input, init) =>
+  globalThis.fetch(input, { ...init, credentials: "omit" })
 
 const subtensorEvm = DEFAULT_CHAINS[SUBTENSOR_EVM]
 
@@ -84,8 +107,12 @@ export const createEvmPublicClients = (evmRpcUrls: EvmRpcUrls) => {
 /**
  * A `TaoIntents` client whose EVM reads all go to the config's RPC URLs. `publicClients` takes
  * precedence over the SDK's default RPCs; `rpcUrls` is set to the same URLs so the SDK's chain
- * configs carry no public default either. The Quoter (`https://www.tao.com/api/v1/intents/quotes`)
- * is called directly, as on the website.
+ * configs carry no public default either.
+ *
+ * Quote requests (and the SDK's settler lookup, an indicative quote per chain) go to the config's
+ * `quoterUrl`: our API, which forwards them to TAO.com's Quoter with our TAO.com API key. The
+ * Quoter requires one, and the key must not ship in an extension (the SDK refuses `apiKey` in a
+ * browser). No cookies are sent.
  */
 export const createTaoIntents = ({
   config,
@@ -95,6 +122,9 @@ export const createTaoIntents = ({
     fillWindowSeconds,
     rpcUrls: rpcUrlsByChainId(config.evmRpcUrls),
     publicClients: createEvmPublicClients(config.evmRpcUrls),
+    quoterUrl: checkedQuoterUrl(config.quoterUrl),
+    quoterTimeoutMs: QUOTER_TIMEOUT_MS,
+    fetch: fetchWithoutCredentials,
   })
 
 /**

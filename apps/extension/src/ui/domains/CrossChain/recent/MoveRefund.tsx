@@ -2,7 +2,6 @@ import { useQuery } from "@tanstack/react-query"
 import {
   buildRecoverRefundRequest,
   CrossChainSellRecord,
-  DEFAULT_CROSS_CHAIN_CONFIG,
   formatRawAmount,
   rawToNumber,
   readRefundAtMirror,
@@ -20,7 +19,7 @@ import { Tokens } from "@ui/domains/Asset/Tokens"
 import { useAccountByAddress, useNetworkById } from "@ui/state"
 
 import { BITTENSOR_MAINNET_ID } from "../constants"
-import { useCrossChainConfig } from "../crossChainSellGate"
+import { BUILT_IN_CROSS_CHAIN_CONFIG, useCrossChainConfig } from "../crossChainSellGate"
 import { markCrossChainRefundsMoved } from "../records/sellRecordsStore"
 import {
   DetailRow,
@@ -63,7 +62,7 @@ export const MoveRefund: FC<{ record: CrossChainSellRecord; onBack: () => void }
   const network = useNetworkById(BITTENSOR_MAINNET_ID, "polkadot")
   const signer = useCrossChainSigner(account, network?.genesisHash)
   const { data: configResult } = useCrossChainConfig()
-  const config = configResult?.config ?? DEFAULT_CROSS_CHAIN_CONFIG
+  const config = configResult?.config ?? BUILT_IN_CROSS_CHAIN_CONFIG
   const { state, run } = useRecovery("refund")
 
   const [to, setTo] = useState(record.recipient)

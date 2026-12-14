@@ -8,34 +8,41 @@ import {
   TYPEHASH_9737,
 } from "@tao.com/intents-sdk"
 import { mainnet } from "viem/chains"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import type { CrossChainConfig } from "../config"
-import { DEFAULT_CROSS_CHAIN_CONFIG } from "../config"
+import { defaultCrossChainConfig } from "../config"
 import {
   createEvmPublicClients,
   createTaoIntents,
   EVM_RPC_TIMEOUT_MS,
   FILL_WINDOW_SECONDS,
   orderWatchOptions,
+  QUOTER_TIMEOUT_MS,
 } from "../intents-client"
 import { mockJsonRpcFetch } from "./rpc-mock"
 
 /** Not the built-in defaults, so the tests show the config's URLs are the ones used. */
 const ETHEREUM_RPC = "https://eth.rpc.example"
 const BITTENSOR_RPC = "https://bittensor.rpc.example"
+const QUOTER_URL = "https://api.example/api/wallet-extension/cross-chain/quotes"
 const CONFIG: CrossChainConfig = {
   enabled: true,
   evmRpcUrls: { ethereum: ETHEREUM_RPC, bittensor: BITTENSOR_RPC },
   orderPollIntervalMs: 12_000,
+  quoterUrl: QUOTER_URL,
 }
+const DEFAULTS = defaultCrossChainConfig("https://taostats.io/api/wallet-extension")
 
-/** The public endpoints the SDK and viem would otherwise use, and our old proxy's path. */
+/**
+ * The public endpoints the SDK and viem would otherwise use, our old proxy's path, and TAO.com's
+ * Quoter (quotes go through our API, which holds the API key).
+ */
 const DEFAULT_RPC_HOSTS = [
   new URL(DEFAULT_CHAINS[SUBTENSOR_EVM].rpcUrl!).host, // lite.chain.opentensor.ai
   ...mainnet.rpcUrls.default.http.map((url) => new URL(url).host), // eth.merkle.io
 ]
-const FORBIDDEN = [...DEFAULT_RPC_HOSTS, "/evm-rpc"]
+const FORBIDDEN = [...DEFAULT_RPC_HOSTS, "/evm-rpc", new URL(DEFAULT_QUOTER_URL).host]
 
 const containsForbidden = (value: unknown) => {
   const text = JSON.stringify(value, (_key, v) => (typeof v === "bigint" ? v.toString() : v))
@@ -66,7 +73,7 @@ describe("createEvmPublicClients", () => {
   })
 
   it("reads the keyless Blockmachine endpoints by default", () => {
-    const clients = createEvmPublicClients(DEFAULT_CROSS_CHAIN_CONFIG.evmRpcUrls)
+    const clients = createEvmPublicClients(DEFAULTS.evmRpcUrls)
     expect(clients[ETHEREUM].transport.url).toBe("https://rpc-eth.blockmachine.io")
     expect(clients[SUBTENSOR_EVM].transport.url).toBe("https://rpc.blockmachine.io")
   })
@@ -107,6 +114,23 @@ describe("createTaoIntents", () => {
     expect(() => createTaoIntents({ config: CONFIG, fillWindowSeconds: 600 })).not.toThrow()
   })
 
+  it("refuses a hand-built config whose quotes URL the config check would refuse", () => {
+    const withQuoter = (quoterUrl: string) => ({ config: { ...CONFIG, quoterUrl } })
+    expect(() => createTaoIntents(withQuoter("http://api.example/quotes"))).toThrow(
+      /quotes URL is unusable: http: is only allowed to localhost/,
+    )
+    expect(() => createTaoIntents(withQuoter("https://key:secret@api.example/quotes"))).toThrow(
+      /quotes URL is unusable: must not carry credentials/,
+    )
+    expect(() => createTaoIntents(withQuoter(""))).toThrow(/quotes URL is unusable: not a URL/)
+    expect(() =>
+      createTaoIntents({
+        config: { ...CONFIG, quoterUrl: undefined } as unknown as CrossChainConfig,
+      }),
+    ).toThrow(/quotes URL is unusable: missing/)
+    expect(() => createTaoIntents(withQuoter("http://localhost:3001/quotes"))).not.toThrow()
+  })
+
   it("sends the SDK's own reads, on both chains, to the config's URLs only", async () => {
     const filled = `0x${"00".repeat(31)}01`
     // The contract each chain runs, as the Quoter names it (`approvalSpender`). Bittensor's is the
@@ -127,7 +151,7 @@ describe("createTaoIntents", () => {
         urls: [ETHEREUM_RPC, BITTENSOR_RPC],
         // The SDK's settler lookup: an indicative quote out of the chain, whose spender is its contract.
         quoter: {
-          url: DEFAULT_QUOTER_URL,
+          url: QUOTER_URL,
           answer: ({ originChainId }) => {
             lookups.push(String(originChainId))
             return {
@@ -155,10 +179,14 @@ describe("createTaoIntents", () => {
       // The settler lookup stays on: one Quoter call per chain, answered the first time, and the
       // order is read on the contracts it named.
       expect(lookups.sort()).toEqual([String(ETHEREUM), String(SUBTENSOR_EVM)])
-      expect(rpc.requests.filter((r) => r.method === "quote").map((r) => r.url)).toEqual([
-        DEFAULT_QUOTER_URL,
-        DEFAULT_QUOTER_URL,
-      ])
+      // Through the config's quotes URL (our API), never TAO.com's Quoter, with no cookies and
+      // nothing but the JSON content type: no key or token leaves the extension.
+      const quotes = rpc.requests.filter((r) => r.method === "quote")
+      expect(quotes.map((r) => r.url)).toEqual([QUOTER_URL, QUOTER_URL])
+      for (const { init } of quotes) {
+        expect(init).toMatchObject({ method: "POST", credentials: "omit" })
+        expect(init?.headers).toEqual({ "Content-Type": "application/json" })
+      }
       expect(readContracts.sort()).toEqual(
         [live[ETHEREUM], live[SUBTENSOR_EVM]].map((address) => address?.toLowerCase()).sort(),
       )
@@ -169,9 +197,52 @@ describe("createTaoIntents", () => {
   })
 })
 
+describe("quote timeout", () => {
+  it("waits 20 s for a quote, longer than our API waits for TAO.com's Quoter (15 s)", async () => {
+    expect(QUOTER_TIMEOUT_MS).toBe(20_000)
+    vi.useFakeTimers()
+    const aborts: number[] = []
+    const started = Date.now()
+    const spy = vi.spyOn(globalThis, "fetch").mockImplementation(
+      (input, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          const url = typeof input === "string" ? input : String(input)
+          if (url !== QUOTER_URL) return reject(new Error(`unexpected request to ${url}`))
+          init?.signal?.addEventListener("abort", () => {
+            aborts.push(Date.now() - started)
+            reject(new DOMException("aborted", "AbortError"))
+          })
+        }),
+    )
+    try {
+      // The settler lookup is a quote request: the first thing reading an order sends.
+      const status = createTaoIntents({ config: CONFIG })
+        .getOrder({
+          orderId: `0x${"0d".repeat(32)}`,
+          originChainId: SUBTENSOR_EVM,
+          destinationChainId: ETHEREUM,
+          fillDeadline: 4_000_000_000,
+        })
+        .getStatus()
+        .catch(() => undefined)
+      await vi.advanceTimersByTimeAsync(QUOTER_TIMEOUT_MS - 1)
+      expect(aborts).toEqual([])
+      await vi.advanceTimersByTimeAsync(1)
+      // One lookup per chain the order touches, each given up on at 20 s.
+      expect(aborts.length).toBeGreaterThan(0)
+      expect(aborts.every((at) => at === QUOTER_TIMEOUT_MS)).toBe(true)
+      await vi.runAllTimersAsync()
+      await status
+    } finally {
+      spy.mockRestore()
+      vi.useRealTimers()
+    }
+  })
+})
+
 describe("orderWatchOptions", () => {
   it("polls orders at the config's interval", () => {
     expect(orderWatchOptions(CONFIG)).toEqual({ pollIntervalMs: 12_000 })
-    expect(orderWatchOptions(DEFAULT_CROSS_CHAIN_CONFIG)).toEqual({ pollIntervalMs: 10_000 })
+    expect(orderWatchOptions(DEFAULTS)).toEqual({ pollIntervalMs: 10_000 })
   })
 })

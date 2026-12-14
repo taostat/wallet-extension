@@ -5,8 +5,9 @@ import {
   QuoterError,
   SubstrateError,
 } from "@tao.com/intents-sdk"
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
+import { defaultCrossChainConfig } from "../config"
 import {
   CROSS_CHAIN_ERROR_CODES,
   CROSS_CHAIN_ERROR_MESSAGES,
@@ -17,6 +18,9 @@ import {
   isSilentError,
   toCrossChainErrorCode,
 } from "../error-codes"
+import { createTaoIntents } from "../intents-client"
+import { buildSellQuoteParams } from "../sell"
+import { ALICE } from "./sdk-calls"
 
 /** An object shaped like the SDK's `TaoIntentsError` (no class needed). */
 const sdkError = (code: string, fields: Record<string, unknown> = {}) =>
@@ -88,6 +92,15 @@ describe("Quoter errors", () => {
     expect(toCrossChainErrorCode(quoterError(418))).toBe("unknown")
   })
 
+  it("404 and 401 are the service being unavailable: our quotes route off, or no API key", () => {
+    expect(toCrossChainErrorCode(quoterError(404, { apiError: "NOT_FOUND" }))).toBe(
+      "serviceUnavailable",
+    )
+    expect(toCrossChainErrorCode(quoterError(401, { apiError: "API_KEY_REQUIRED" }))).toBe(
+      "serviceUnavailable",
+    )
+  })
+
   it("reads the SDK's own QuoterError the same way", () => {
     const error = new QuoterError({
       status: 429,
@@ -119,6 +132,7 @@ describe("SDK error codes", () => {
     ["ABORTED", "aborted"],
     ["TIMEOUT", "timeout"],
     ["INDICATIVE_QUOTE", "unknown"],
+    ["API_KEY_AUTH_FAILED", "serviceUnavailable"],
   ])("%s → %s", (code, expected) => {
     expect(toCrossChainErrorCode(sdkError(code))).toBe(expected)
   })
@@ -127,6 +141,80 @@ describe("SDK error codes", () => {
     expect(toCrossChainErrorCode(new SubstrateError("no"))).toBe("substrateError")
     expect(toCrossChainErrorCode(new EvmCallFailedError("no"))).toBe("evmCallFailed")
     expect(toCrossChainErrorCode(new OutputBelowMinimumError(1n, 2n))).toBe("outputBelowMinimum")
+  })
+})
+
+describe("our API's quotes route, through the SDK", () => {
+  const API = "https://taostats.io/api/wallet-extension"
+  const config = defaultCrossChainConfig(API)
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  /** A TAO sell quote, with our API answering every quote request with `status` and `body`. */
+  const quoteAnswered = async (status: number, body: unknown) => {
+    const quoteCalls: string[] = []
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : String(input)
+      // EVM reads (the protocol fee) are not needed to fail a quote.
+      if (url !== config.quoterUrl) throw new Error(`unexpected request to ${url}`)
+      quoteCalls.push(url)
+      return new Response(JSON.stringify(body), {
+        status,
+        headers: { "content-type": "application/json" },
+      })
+    })
+    const request = buildSellQuoteParams({
+      input: { kind: "tao" },
+      output: "USDC",
+      amount: "1",
+      coldkey: ALICE,
+      recipient: "",
+    })
+    if (!request.ok) throw new Error(request.reason)
+    const error = await createTaoIntents({ config })
+      .getQuote(request.params)
+      .then(
+        () => undefined,
+        (e: unknown) => e,
+      )
+    return { code: toCrossChainErrorCode(error), quoteCalls }
+  }
+
+  it.each<[string, number, unknown, string]>([
+    [
+      "a rate limit",
+      429,
+      { error: "RATE_LIMITED", message: "Too many", statusCode: 429 },
+      "rateLimited",
+    ],
+    [
+      "the cross-chain flag off",
+      404,
+      { error: "NOT_FOUND", statusCode: 404 },
+      "serviceUnavailable",
+    ],
+    [
+      "no TAO.com token",
+      503,
+      { error: "SERVICE_UNAVAILABLE", statusCode: 503 },
+      "serviceUnavailable",
+    ],
+    ["a bad gateway", 502, { error: "BAD_GATEWAY", statusCode: 502 }, "serviceUnavailable"],
+    [
+      "a missing API key",
+      401,
+      { error: "API_KEY_REQUIRED", statusCode: 401 },
+      "serviceUnavailable",
+    ],
+    ["a malformed body", 400, { error: "BAD_REQUEST", statusCode: 400 }, "invalidParams"],
+    ["a body over 8 KiB", 413, { error: "PAYLOAD_TOO_LARGE", statusCode: 413 }, "unknown"],
+    ["no solver", 502, { error: "ALL_SOLVERS_FAILED", statusCode: 502 }, "noRoute"],
+  ])("maps %s (HTTP %d)", async (_name, status, body, expected) => {
+    const { code, quoteCalls } = await quoteAnswered(status, body)
+    expect(code).toBe(expected)
+    expect(quoteCalls.length).toBeGreaterThan(0)
   })
 })
 

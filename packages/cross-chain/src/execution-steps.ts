@@ -159,7 +159,7 @@ export function applyProgressEvent(
     case "quoting":
     case "quoted":
     case "swap-quoted":
-    case "redeem-confirmed": // `wstRedeem`'s own step (SDK 1.5.1); `execute` never sends it.
+    case "redeem-confirmed": // `wstRedeem`'s own step (SDK 1.6.0); `execute` never sends it.
       return progress
   }
 }

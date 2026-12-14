@@ -34,7 +34,7 @@ export const TAO_OPEN_EXPECTED_GAS = 300_000n
 
 /**
  * The gas an alpha sell's `open` is expected to use: 442 636 measured on mainnet on 2026-11-18
- * (block 9532407, an SN64 sell), rounded up to the SDK's own figure (1.5.1: `MEASURED_ALPHA_GAS`).
+ * (block 9532407, an SN64 sell), rounded up to the SDK's own figure (1.6.0: `MEASURED_ALPHA_GAS`).
  * Repricing that batch with this gas predicted 0.00799 TAO against the 0.00765 it paid.
  */
 export const ALPHA_OPEN_EXPECTED_GAS = 460_000n

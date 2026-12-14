@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 // The SDK-free entrypoint: this module is in the side panel's and dashboard's first load, so it
 // must not pull in the swap SDK or viem (they load with the sell modal's content only).
-import { fetchCrossChainConfig } from "@taostats-wallet/cross-chain/config"
+import { defaultCrossChainConfig, fetchCrossChainConfig } from "@taostats-wallet/cross-chain/config"
 import {
   Account,
   isAccountAddressSs58,
@@ -23,6 +23,12 @@ import { log, TAOSTATS_API_URL } from "extension-shared"
 export const IS_CROSS_CHAIN_SELL_BUILD = process.env.CROSS_CHAIN_SELL === "true"
 
 const CROSS_CHAIN_CONFIG_STALE_TIME = 5 * 60_000
+
+/**
+ * The built-in config for this build's API (quotes go through `TAOSTATS_API_URL`), for use while
+ * our API's loads. Built once, so hooks and effects that depend on the config see one object.
+ */
+export const BUILT_IN_CROSS_CHAIN_CONFIG = defaultCrossChainConfig(TAOSTATS_API_URL ?? "")
 
 /** Our API's cross-chain config (or the built-in one, with the reason logged). */
 export const useCrossChainConfig = () =>

@@ -1,7 +1,6 @@
 import {
   CrossChainConfig,
   CrossChainSellRecord,
-  DEFAULT_CROSS_CHAIN_CONFIG,
   isSettledOrderState,
   orderWatchOptions,
   sellAnalyticsContext,
@@ -17,7 +16,7 @@ import { useNetworkById, useSettingValue } from "@ui/state"
 
 import { BITTENSOR_MAINNET_ID } from "../constants"
 import { captureCrossChainEvent } from "../crossChainAnalytics"
-import { useCrossChainConfig } from "../crossChainSellGate"
+import { BUILT_IN_CROSS_CHAIN_CONFIG, useCrossChainConfig } from "../crossChainSellGate"
 import { applyCrossChainSellOrderState } from "../records/sellRecordsStore"
 import { taostatsExtrinsicUrl } from "../sell/components"
 import { getTaoIntents } from "../sell/intents"
@@ -36,7 +35,7 @@ const SETTLED_TOAST_MS = 8_000
  */
 const OrderTrackers: FC<{ records: CrossChainSellRecord[] }> = ({ records }) => {
   const { data } = useCrossChainConfig()
-  const config = data?.config ?? DEFAULT_CROSS_CHAIN_CONFIG
+  const config = data?.config ?? BUILT_IN_CROSS_CHAIN_CONFIG
   const onSettled = useSettledNotice()
 
   return (
@@ -95,7 +94,7 @@ const OrderTracker: FC<{
       },
       {
         ...orderWatchOptions(config),
-        // A failed check writes nothing: the record keeps its state. SDK 1.5.1 reads an order on the
+        // A failed check writes nothing: the record keeps its state. SDK 1.6.0 reads an order on the
         // contract each chain runs now, so one opened before TAO.com's move to new contracts
         // (2026-11-12) gets ORDER_NOT_FOUND on every check and stays as it is.
         onError: (error) => log.debug("[cross-chain] Order status check failed", { error }),
