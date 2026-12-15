@@ -8,13 +8,17 @@
  */
 
 export type CrossChainErrorCode =
-  /** Quoter 429: too many quotes from this IP. Not retried automatically. */
+  /** 429, from our API's quotes route or the Quoter: too many quotes from this IP. Not retried. */
   | "rateLimited"
   /** Quoter 503 `SETTLER_PAUSED`: the Intents contract is paused (maintenance). */
   | "paused"
   /** No answer from the Quoter (offline, or this origin blocked), or a 403. */
   | "unreachable"
-  /** The Quoter is up but couldn't quote right now (503 / 502 fan-out). Retry shortly. */
+  /**
+   * The quote service is up but couldn't quote right now (503 / 502 fan-out), or our API's quotes
+   * route can't serve quotes (404 while cross-chain is off on the website, 503 when it can't
+   * authenticate with TAO.com, a 401 if the Quoter is reached without our API key). Retry shortly.
+   */
   | "serviceUnavailable"
   /** 502 / 422 `ALL_SOLVERS_FAILED`: no solver for this route and amount. Try another amount. */
   | "noRoute"
@@ -116,9 +120,14 @@ const SDK_CODES: Record<string, CrossChainErrorCode> = {
   TIMEOUT: "timeout",
   // A quote without `user` reached `open`: our bug, not the user's.
   INDICATIVE_QUOTE: "unknown",
+  // The SDK couldn't get a TAO.com token from an API key. Never here: the key stays on our API.
+  API_KEY_AUTH_FAILED: "serviceUnavailable",
 }
 
-/** A Quoter failure (`QuoterError`), by its HTTP status and API error. */
+/**
+ * A Quoter failure (`QuoterError`), by its HTTP status and API error. Our API's quotes route passes
+ * the Quoter's answers through and refuses in the same shape, so its refusals map here too.
+ */
 function quoterErrorCode(fields: ErrorFields): CrossChainErrorCode {
   const status = typeof fields.status === "number" ? fields.status : undefined
   const apiError = typeof fields.apiError === "string" ? fields.apiError : undefined
@@ -136,6 +145,8 @@ function quoterErrorCode(fields: ErrorFields): CrossChainErrorCode {
   if (apiError === "ALL_SOLVERS_FAILED" || status === 422) return "noRoute"
   if (status === 400) return "invalidParams"
   if (status === 502 || status === 503) return "serviceUnavailable"
+  // Our API's quotes route is off (404), or the Quoter was reached without our API key (401).
+  if (status === 404 || status === 401) return "serviceUnavailable"
   return "unknown"
 }
 

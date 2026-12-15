@@ -1,6 +1,5 @@
 import { subNativeTokenId } from "@taostats-wallet/chaindata-provider"
 import {
-  DEFAULT_CROSS_CHAIN_CONFIG,
   DEFAULT_SLIPPAGE_BPS,
   evmRecipientProblem,
   isAwaitingMovedPrice,
@@ -26,7 +25,7 @@ import { useAccountByAddress, useBalance, useNetworkById, useToken } from "@ui/s
 
 import { BITTENSOR_MAINNET_ID } from "../constants"
 import { captureCrossChainEvent } from "../crossChainAnalytics"
-import { useCrossChainConfig } from "../crossChainSellGate"
+import { BUILT_IN_CROSS_CHAIN_CONFIG, useCrossChainConfig } from "../crossChainSellGate"
 import { getCrossChainSellOpenOptions } from "../useCrossChainSellModal"
 import { useCrossChainSigner } from "../useCrossChainSigner"
 import { useSellExecution } from "./useSellExecution"
@@ -61,7 +60,7 @@ const useCrossChainSellProvider = () => {
   const network = useNetworkById(BITTENSOR_MAINNET_ID, "polkadot")
   const signer = useCrossChainSigner(account, network?.genesisHash)
   const { data: configResult } = useCrossChainConfig()
-  const config = configResult?.config ?? DEFAULT_CROSS_CHAIN_CONFIG
+  const config = configResult?.config ?? BUILT_IN_CROSS_CHAIN_CONFIG
 
   const input = useMemo<SellInput | null>(() => {
     if (!options) return null

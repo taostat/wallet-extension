@@ -16,8 +16,8 @@ import { getTaoIntents } from "./intents"
 /**
  * The sell's quotes, as on the website: the form asks once typing stops (600 ms, the amount only)
  * and refreshes every 30 s while the page is visible and nothing is being reviewed or signed;
- * after a rate limit the refresh backs off to every 2 minutes (the Quoter limits per IP). No retry:
- * the SDK already retries a transient Quoter failure once, and never a 429.
+ * after a rate limit the refresh backs off to every 2 minutes (our API's quotes route and the
+ * Quoter limit per IP). No retry: the SDK already retries a transient failure once, never a 429.
  */
 
 /** Quote after typing stops for this long, never per keystroke. */

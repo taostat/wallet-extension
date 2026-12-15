@@ -1,8 +1,9 @@
 /**
  * A `fetch` stand-in for viem's HTTP transport: records every URL and answers JSON-RPC requests
  * with `answer(method, params, url)`. With `urls`, only those endpoints are served. With `quoter`,
- * POSTs to `quoter.url` (the SDK's Quoter) are answered with `quoter.answer(body)` as JSON and
- * recorded with the method `quote`. Anything it can't answer fails the request loudly.
+ * POSTs to `quoter.url` (where the SDK sends quotes) are answered with `quoter.answer(body)` as
+ * JSON and recorded with the method `quote` and the request's `init`. Anything it can't answer
+ * fails the request loudly.
  */
 import { vi } from "vitest"
 
@@ -16,12 +17,12 @@ export const mockJsonRpcFetch = (
     quoter?: { url: string; answer: (body: Record<string, unknown>) => unknown }
   } = {},
 ) => {
-  const requests: Array<{ url: string; method: string }> = []
+  const requests: Array<{ url: string; method: string; init?: RequestInit }> = []
   const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const url =
       typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url
     if (quoter && url === quoter.url) {
-      requests.push({ url, method: "quote" })
+      requests.push({ url, method: "quote", init })
       const quoteRequest = JSON.parse(String(init?.body)) as Record<string, unknown>
       return new Response(JSON.stringify(quoter.answer(quoteRequest)), {
         status: 200,

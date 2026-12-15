@@ -21,7 +21,7 @@ import type {
   SubmitAndWatchResult,
 } from "../substrate-signer"
 import type { TestSapi } from "./chain"
-import { DEFAULT_CROSS_CHAIN_CONFIG } from "../config"
+import { defaultCrossChainConfig } from "../config"
 import { createTaoIntents } from "../intents-client"
 import { buildSapiBatchPayload, createSapiSubstrateSigner } from "../substrate-signer"
 import { createPolkadotJs, createTestSapi } from "./chain"
@@ -36,7 +36,7 @@ import { ALICE, GAS_PRICE, MIRROR, SOURCE } from "./sdk-calls"
  * and that the SDK reads our results and errors the way the contract says.
  */
 
-const CONFIG = DEFAULT_CROSS_CHAIN_CONFIG
+const CONFIG = defaultCrossChainConfig("https://taostats.io/api/wallet-extension")
 const { ethereum: ETHEREUM_RPC, bittensor: BITTENSOR_RPC } = CONFIG.evmRpcUrls
 const USDC = DEFAULT_CHAINS[SUBTENSOR_EVM].usdc
 const ADDRESS_MAPPING_PRECOMPILE = "0x000000000000000000000000000000000000080c"

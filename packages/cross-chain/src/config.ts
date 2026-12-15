@@ -8,7 +8,11 @@ import z from "zod/v4"
  * - `evmRpcUrls`: where the SDK's EVM reads go, read straight from the browser (keyless
  *   Blockmachine by default: 60 request units a minute per IP, so each user spends their own limit);
  * - `orderPollIntervalMs`: how often order tracking checks an order (two reads per check), slower
- *   than the SDK's 5 s so one user stays under the per-IP limit with two open orders.
+ *   than the SDK's 5 s so one user stays under the per-IP limit with two open orders;
+ * - `quoterUrl` (optional): where the SDK sends quote requests. By default our API's
+ *   `POST ${TAOSTATS_API_URL}/cross-chain/quotes`, which forwards them to TAO.com's Quoter with our
+ *   TAO.com API key: the Quoter requires one, and a key (or the token made from it) must never ship
+ *   in an extension.
  */
 
 /** EVM JSON-RPC endpoints: Ethereum (chain 1) and Subtensor EVM (chain 964). */
@@ -21,10 +25,19 @@ export type CrossChainConfig = {
   readonly enabled: boolean
   readonly evmRpcUrls: EvmRpcUrls
   readonly orderPollIntervalMs: number
+  /** Where the SDK sends quote requests (`POST`, JSON): our API's quotes route by default. */
+  readonly quoterUrl: string
 }
 
-/** The built-in values, used whenever our API's can't be had. */
-export const DEFAULT_CROSS_CHAIN_CONFIG: CrossChainConfig = Object.freeze({
+/**
+ * TAO.com's Quoter, the SDK's `DEFAULT_QUOTER_URL` (a spec checks they match: this SDK-free entry
+ * can't import it). Only used when there is no usable API base URL to send quotes through: it
+ * refuses requests without an API key.
+ */
+export const TAO_COM_QUOTER_URL = "https://www.tao.com/api/v1/intents/quotes"
+
+/** The built-in values that don't depend on our API's URL. */
+const BUILT_IN_SETTINGS = Object.freeze({
   enabled: true,
   evmRpcUrls: Object.freeze({
     ethereum: "https://rpc-eth.blockmachine.io",
@@ -32,12 +45,6 @@ export const DEFAULT_CROSS_CHAIN_CONFIG: CrossChainConfig = Object.freeze({
     bittensor: "https://rpc.blockmachine.io",
   }),
   orderPollIntervalMs: 10_000,
-})
-
-/** The defaults, switched off: what an invalid body that still says `enabled: false` gives. */
-const KILLED_DEFAULT_CONFIG: CrossChainConfig = Object.freeze({
-  ...DEFAULT_CROSS_CHAIN_CONFIG,
-  enabled: false,
 })
 
 /** How long `fetchCrossChainConfig` waits before using the defaults. */
@@ -70,6 +77,25 @@ export function crossChainUrlProblem(text: string): string | null {
   return `must be https:, got ${url.protocol}`
 }
 
+/** `${apiBaseUrl}/${path}`, with or without a trailing slash on the base. */
+const apiUrl = (apiBaseUrl: string, path: string) => `${apiBaseUrl.replace(/\/+$/, "")}/${path}`
+
+/**
+ * Where quotes go when our API's config doesn't say: our API's quotes route under `apiBaseUrl`, or
+ * TAO.com's Quoter when `apiBaseUrl` is unusable.
+ */
+export const defaultQuoterUrl = (apiBaseUrl: string): string =>
+  crossChainUrlProblem(apiBaseUrl) === null
+    ? apiUrl(apiBaseUrl, "cross-chain/quotes")
+    : TAO_COM_QUOTER_URL
+
+/**
+ * The built-in config, used whenever our API's can't be had (and while it loads), with quotes sent
+ * through the API at `apiBaseUrl` (`TAOSTATS_API_URL`). Frozen: build it once and share it.
+ */
+export const defaultCrossChainConfig = (apiBaseUrl: string): CrossChainConfig =>
+  Object.freeze({ ...BUILT_IN_SETTINGS, quoterUrl: defaultQuoterUrl(apiBaseUrl) })
+
 const EndpointUrlSchema = z.string().superRefine((value, ctx) => {
   const problem = crossChainUrlProblem(value)
   if (problem !== null) ctx.addIssue({ code: "custom", message: problem })
@@ -84,6 +110,7 @@ const CrossChainConfigSchema = z.object({
     .int()
     .min(MIN_ORDER_POLL_INTERVAL_MS)
     .max(MAX_ORDER_POLL_INTERVAL_MS),
+  quoterUrl: EndpointUrlSchema.optional(),
 })
 
 export type ParseCrossChainConfigResult =
@@ -91,12 +118,20 @@ export type ParseCrossChainConfigResult =
   | { ok: false; problem: string }
 
 /**
- * Validates a config body: every field present; both RPC URLs `https:` (or `http:` to localhost /
- * 127.0.0.1); `orderPollIntervalMs` an integer from 5 000 to 60 000. Unknown fields are dropped.
+ * Validates a config body: every field present but `quoterUrl`; both RPC URLs, and `quoterUrl` when
+ * given, `https:` (or `http:` to localhost / 127.0.0.1); `orderPollIntervalMs` an integer from
+ * 5 000 to 60 000. Unknown fields are dropped. Without a `quoterUrl`, quotes go through our API at
+ * `apiBaseUrl` (`defaultQuoterUrl`).
  */
-export function parseCrossChainConfig(json: unknown): ParseCrossChainConfigResult {
+export function parseCrossChainConfig(
+  json: unknown,
+  apiBaseUrl: string,
+): ParseCrossChainConfigResult {
   const result = CrossChainConfigSchema.safeParse(json)
-  if (result.success) return { ok: true, config: result.data }
+  if (result.success) {
+    const { quoterUrl = defaultQuoterUrl(apiBaseUrl), ...settings } = result.data
+    return { ok: true, config: { ...settings, quoterUrl } }
+  }
   const problem = result.error.issues
     .map((issue) =>
       issue.path.length ? `${issue.path.map(String).join(".")}: ${issue.message}` : issue.message,
@@ -108,7 +143,7 @@ export function parseCrossChainConfig(json: unknown): ParseCrossChainConfigResul
 export type CrossChainConfigResult =
   /** Our API's config. */
   | { config: CrossChainConfig; source: "server"; problem?: undefined }
-  /** `DEFAULT_CROSS_CHAIN_CONFIG`, and why our API's couldn't be used. */
+  /** `defaultCrossChainConfig(apiBaseUrl)`, and why our API's couldn't be used. */
   | { config: CrossChainConfig; source: "default"; problem: string }
 
 export type FetchCrossChainConfigOptions = {
@@ -123,8 +158,8 @@ const errorMessage = (error: unknown) => (error instanceof Error ? error.message
 /**
  * Our API's cross-chain config, from `${apiBaseUrl}/cross-chain/config`. Never throws: on any
  * failure (bad base URL, network error, timeout, non-2xx, a body that isn't JSON or doesn't
- * validate) it returns `DEFAULT_CROSS_CHAIN_CONFIG` with `source: "default"` and the `problem`, for
- * the caller to log.
+ * validate) it returns `defaultCrossChainConfig(apiBaseUrl)` with `source: "default"` and the
+ * `problem`, for the caller to log.
  *
  * A failed fetch therefore leaves cross-chain **enabled**: the kill switch works whenever our API
  * answers, and our API is already a dependency for the wallet's chain data. An answer that says
@@ -140,15 +175,19 @@ export async function fetchCrossChainConfig(
     timeoutMs = CROSS_CHAIN_CONFIG_TIMEOUT_MS,
   }: FetchCrossChainConfigOptions = {},
 ): Promise<CrossChainConfigResult> {
+  const defaults = defaultCrossChainConfig(apiBaseUrl)
   const fallback = (problem: string): CrossChainConfigResult => ({
-    config: DEFAULT_CROSS_CHAIN_CONFIG,
+    config: defaults,
     source: "default",
     problem,
   })
 
   const baseProblem = crossChainUrlProblem(apiBaseUrl)
-  if (baseProblem !== null) return fallback(`the API base URL is unusable: ${baseProblem}`)
-  const url = `${apiBaseUrl.replace(/\/+$/, "")}/cross-chain/config`
+  if (baseProblem !== null)
+    return fallback(
+      `the API base URL is unusable: ${baseProblem}; quotes go straight to TAO.com's Quoter`,
+    )
+  const url = apiUrl(apiBaseUrl, "cross-chain/config")
 
   const controller = new AbortController()
 
@@ -170,14 +209,14 @@ export async function fetchCrossChainConfig(
     } catch {
       return fallback("the response is not JSON")
     }
-    const parsed = parseCrossChainConfig(json)
+    const parsed = parseCrossChainConfig(json, apiBaseUrl)
     if (parsed.ok) return { config: parsed.config, source: "server" }
     // An explicit kill holds even when the rest of the body is unusable: the defaults, switched off.
     const isKilled =
       typeof json === "object" && json !== null && (json as { enabled?: unknown }).enabled === false
     const problem = `the config is invalid: ${parsed.problem}`
     return isKilled
-      ? { config: KILLED_DEFAULT_CONFIG, source: "default", problem }
+      ? { config: Object.freeze({ ...defaults, enabled: false }), source: "default", problem }
       : fallback(problem)
   }
 

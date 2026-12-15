@@ -117,6 +117,9 @@ All on **Publisher > Settings** (switch to the right publisher first):
   Our API's `/cross-chain/config` (`enabled`) can still switch them off at
   runtime. Set with
   `gh variable set CROSS_CHAIN_SELL --env chrome-web-store --body true`.
+  Quotes go through our API's `POST /cross-chain/quotes`, which holds the
+  TAO.com API key (it must not ship in the extension): deploy that route
+  before releasing a build that uses it.
 - Optional secrets (same as a local prod build's `.env`): `SENTRY_AUTH_TOKEN`,
   `SENTRY_DSN`, `POSTHOG_AUTH_TOKEN`.
 
