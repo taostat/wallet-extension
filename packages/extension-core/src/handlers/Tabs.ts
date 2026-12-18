@@ -36,7 +36,7 @@ import {
   ResponseEncryptEncrypt,
 } from "../domains/encrypt/types"
 import { keyringStore } from "../domains/keyring/store"
-import { requestInjectMetadata } from "../domains/metadata/requests"
+import { provideMetadata } from "../domains/metadata/requests"
 import { signSubstrate } from "../domains/signing/requests"
 import { requestAuthoriseSite } from "../domains/sitesAuthorised/requests"
 import {
@@ -195,7 +195,7 @@ export default class Tabs extends TabsHandler {
   }
 
   private metadataProvide(url: string, request: MetadataDef, port: Port): Promise<boolean> {
-    return requestInjectMetadata(url, request, port)
+    return provideMetadata(url, request, port)
   }
 
   private async metadataList(): Promise<InjectedMetadataKnown[]> {

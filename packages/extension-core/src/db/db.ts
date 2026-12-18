@@ -7,6 +7,7 @@ import { TMetadataDef } from "../domains/substrate/types"
 import { LegacyWalletTransaction, WalletTransaction } from "../domains/transactions/types"
 import { DbBlobId, DbBlobItem } from "./blobs"
 import { upgradeRemoveSymbolFromNativeTokenId } from "./upgrades/2024-01-25-upgradeRemoveSymbolFromNativeTokenId"
+import { upgradeResetMetadataProvenance } from "./upgrades/2026-12-18-upgradeResetMetadataProvenance"
 
 export const MIGRATION_ERROR_MSG = "Dexie Migration Error"
 
@@ -61,6 +62,10 @@ class TaostatsExtensionDatabase extends Dexie {
       transactionsV2: "id, status, timestamp",
       tokenRates: null,
     })
+
+    // a dexie upgrade, not the MigrationRunner: it must complete before any read of db.metadata
+    // (the MigrationRunner only runs after login). dexie 4 inherits the previous stores here.
+    this.version(12).upgrade(upgradeResetMetadataProvenance)
   }
 }
 

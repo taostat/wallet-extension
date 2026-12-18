@@ -2340,5 +2340,13 @@
   "Buy with USDC or ETH": "Buy with USDC or ETH",
   "Price difference": "Price difference",
   "Swap on Bittensor": "Swap on Bittensor",
-  "Sell at least {{amount}}": "Sell at least {{amount}}"
+  "Sell at least {{amount}}": "Sell at least {{amount}}",
+  "Add Network Information": "Add Network Information",
+  "<Highlight>{{site}}</Highlight> wants to add information about a network Taostats doesn't know.": "<Highlight>{{site}}</Highlight> wants to add information about a network Taostats doesn't know.",
+  "A site": "A site",
+  "Taostats will use it to build your transactions on this network. Only approve if you trust this site.": "Taostats will use it to build your transactions on this network. Only approve if you trust this site.",
+  "Genesis hash:": "Genesis hash:",
+  "Name:": "Name:",
+  "Failed to update network metadata. Please try again later or your transaction may fail.": "Failed to update network metadata. Please try again later or your transaction may fail.",
+  "Network metadata is out of date. Your transaction may fail.": "Network metadata is out of date. Your transaction may fail."
 }
