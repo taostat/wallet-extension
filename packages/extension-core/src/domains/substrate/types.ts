@@ -6,8 +6,20 @@ import { SignerPayloadJSON } from "@substrate/txwrapper-core"
 import { WalletTransactionInfo } from "../transactions"
 import { SubstrateExtrinsicOutcome } from "./extrinsicEvents"
 
+/**
+ * Where a `db.metadata` row came from.
+ * - `wallet`: fetched by the wallet from the chain's own RPC
+ * - `dapp`: provided by a website through `pub(metadata.provide)`, approved by the user
+ *
+ * Only `wallet` rows are trusted. Before this was tracked, a website's object was stored as is,
+ * so a row from then may carry a forged `source`: the db upgrade to version 12 strips `source` and
+ * `metadataRpc` from every existing row (see `upgradeResetMetadataProvenance`).
+ */
+export type TMetadataDefSource = "wallet" | "dapp"
+
 export interface TMetadataDef extends PjsMetadataDef {
   metadataRpc?: `0x${string}`
+  source?: TMetadataDefSource
 }
 
 type SubstrateRequestSend = {
