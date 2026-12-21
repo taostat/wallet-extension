@@ -14,7 +14,7 @@ type Props = {
 
 export const MetadataStatus = ({ genesisHash, specVersion }: Props) => {
   const { t } = useTranslation()
-  const { isKnownChain, isMetadataUpdating, hasMetadataUpdateFailed, updateUrl, requiresUpdate } =
+  const { isKnownChain, isMetadataUpdating, hasMetadataUpdateFailed, requiresUpdate } =
     useMetadataUpdates(genesisHash, specVersion)
 
   if (!genesisHash) return null
@@ -22,22 +22,13 @@ export const MetadataStatus = ({ genesisHash, specVersion }: Props) => {
   if (isMetadataUpdating)
     return <LoadingAlert>{t("Updating network metadata, please wait.")}</LoadingAlert>
 
-  if (hasMetadataUpdateFailed && updateUrl)
+  // the wallet fetches the metadata of networks it knows itself: it can't be updated manually
+  if (hasMetadataUpdateFailed && isKnownChain)
     return (
       <ErrorAlert>
-        <Trans>
-          Failed to update metadata. Please update metadata manually from the{" "}
-          <a
-            href={updateUrl}
-            target="_blank"
-            rel="noreferrer noopener"
-            className="text-fg-tertiary hover:text-fg-primary"
-          >
-            Polkadot.js portal&nbsp;
-            <LinkExternal01 className="inline" />
-          </a>{" "}
-          or your transaction may fail.
-        </Trans>
+        {t(
+          "Failed to update network metadata. Please try again later or your transaction may fail.",
+        )}
       </ErrorAlert>
     )
 
@@ -73,11 +64,7 @@ export const MetadataStatus = ({ genesisHash, specVersion }: Props) => {
 
   if (requiresUpdate)
     return (
-      <ErrorAlert>
-        {t(
-          "This network requires a manual metadata update. Please update or your transaction may fail.",
-        )}
-      </ErrorAlert>
+      <ErrorAlert>{t("Network metadata is out of date. Your transaction may fail.")}</ErrorAlert>
     )
 
   return null

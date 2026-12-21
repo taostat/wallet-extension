@@ -6,11 +6,14 @@ import { useEffect, useMemo, useState } from "react"
 import { api } from "@ui/api"
 import { useNetworkByGenesisHash } from "@ui/state"
 
-const useMetadata = (genesisHash?: HexString) => {
-  const metadata = useLiveQuery(
-    async () => (genesisHash ? ((await db.metadata.get(genesisHash)) ?? null) : null),
-    [genesisHash],
-  )
+const useMetadata = (genesisHash?: HexString, isKnownChain?: boolean) => {
+  const metadata = useLiveQuery(async () => {
+    if (!genesisHash) return null
+    const row = await db.metadata.get(genesisHash)
+    // for networks it knows, the wallet only uses the metadata it fetched from the chain itself
+    if (isKnownChain && row?.source !== "wallet") return null
+    return row ?? null
+  }, [genesisHash, isKnownChain])
 
   return { isLoaded: metadata !== undefined, metadata: metadata ?? null }
 }
@@ -21,7 +24,7 @@ export const useMetadataUpdates = (genesisHash?: HexString, specVersion?: number
   const [isMetadataUpdating, setIsMetadataUpdating] = useState(false)
   const [hasMetadataUpdated, setHasMetadataUpdated] = useState(false)
 
-  const { isLoaded, metadata } = useMetadata(genesisHash)
+  const { isLoaded, metadata } = useMetadata(genesisHash, !!chain)
 
   // listen for metadata updates from backend
   useEffect(() => {
@@ -43,18 +46,12 @@ export const useMetadataUpdates = (genesisHash?: HexString, specVersion?: number
       specVersion === undefined ? !!metadata : metadata?.specVersion === specVersion
     const hasMetadataUpdateFailed = hasMetadataUpdated && !isMetadataUpToDate
 
-    const rpcUrl = chain?.rpcs?.[0]
-    const updateUrl = rpcUrl
-      ? `https://polkadot.js.org/apps/?rpc=${encodeURIComponent(rpcUrl)}#/settings/metadata`
-      : undefined
-
     const requiresUpdate = isLoaded && !isMetadataUpToDate
 
     return {
       isKnownChain,
       isMetadataUpdating,
       hasMetadataUpdateFailed,
-      updateUrl,
       requiresUpdate,
     }
   }, [chain, hasMetadataUpdated, isLoaded, isMetadataUpdating, metadata, specVersion])

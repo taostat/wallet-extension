@@ -6,7 +6,9 @@ import { db } from "../../db"
 import { ExtensionHandler } from "../../libs/Handler"
 import { requestStore } from "../../libs/requests/store"
 import { Port } from "../../types/base"
+import { sanitizeDappMetadataDef } from "./helpers"
 import { metadataUpdatesStore } from "./metadataUpdates"
+import { isMetadataManagedByWallet } from "./requests"
 import { RequestMetadataApprove, RequestMetadataReject } from "./types"
 
 export default class MetadataHandler extends ExtensionHandler {
@@ -18,7 +20,19 @@ export default class MetadataHandler extends ExtensionHandler {
 
       const { request, resolve } = queued
 
-      await db.metadata.put(request)
+      const metadataDef = sanitizeDappMetadataDef(request)
+
+      // the wallet manages the metadata of chains it knows: never let a website's replace it.
+      // the chain may have been added since the request was created
+      if (await isMetadataManagedByWallet(metadataDef.genesisHash)) {
+        log.warn("Ignoring metadata provided for a chain managed by the wallet", {
+          genesisHash: metadataDef.genesisHash,
+        })
+        resolve(false)
+        return false
+      }
+
+      await db.metadata.put(metadataDef)
 
       resolve(true)
 

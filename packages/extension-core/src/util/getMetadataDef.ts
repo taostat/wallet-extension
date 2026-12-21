@@ -47,6 +47,28 @@ export const getMetadataDef = async (
   return CACHE_PROMISES.get(cacheKey)
 }
 
+/**
+ * Only metadata the wallet fetched from the chain itself is trusted: a website can store any
+ * metadata through `pub(metadata.provide)`, and the signing popup decodes calls with it.
+ * Rows without a `source` are untrusted: those stored before this marker existed had it removed by
+ * the db upgrade to version 12, since a website could have set it.
+ *
+ * - known chain (in chaindata): an untrusted row is ignored, the wallet fetches its own metadata
+ * - unknown chain: an untrusted row is kept (its types and extensions are needed to sign), but
+ *   never its `metadataRpc`
+ */
+const getTrustedStoreMetadata = (
+  storeMetadata: TMetadataDef | undefined,
+  isKnownChain: boolean,
+): TMetadataDef | undefined => {
+  if (!storeMetadata || storeMetadata.source === "wallet") return storeMetadata
+  if (isKnownChain) return undefined
+
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { metadataRpc, ...rest } = storeMetadata
+  return rest
+}
+
 const getMetadataDefInner = async (
   chainIdOrHash: string,
   specVersion?: number,
@@ -58,7 +80,7 @@ const getMetadataDefInner = async (
 
   try {
     // eslint-disable-next-line no-var
-    var storeMetadata = await db.metadata.get(genesisHash)
+    var storeMetadata = getTrustedStoreMetadata(await db.metadata.get(genesisHash), !!chain)
 
     // having a metadataRpc on expected specVersion is ideal scenario, don't go further
     if (storeMetadata?.metadataRpc && specVersion === storeMetadata.specVersion)
@@ -201,6 +223,7 @@ export const fetchMetadataDefFromChain = async (
       : chainProperties.tokenDecimals,
     metaCalls: undefined, // won't be used anymore, yeet
     metadataRpc: encodeMetadataRpc(metadataRpc),
+    source: "wallet",
   } as TMetadataDef
 }
 
