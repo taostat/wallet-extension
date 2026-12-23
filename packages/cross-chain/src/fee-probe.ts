@@ -15,8 +15,8 @@ import { buildSapiBatchPayload } from "./substrate-signer"
  * has no way to sign: when the SDK asks it what the account can spend after the batch's fee
  * (`spendableAfterFee`, the same check the real signer answers), it prices the batch with sapi
  * (`TransactionPaymentApi.query_info`'s `partial_fee`) and stops the run; `signAndSendBatch` only
- * ever throws. Nothing reaches the chain: `open` only reads (the stake, the gas price, the mirror
- * account, a simulation) before it asks.
+ * ever throws. Nothing reaches the chain: `open` only reads (the contract's order type, the stake, the
+ * swap's price, the gas price, the mirror account, a simulation) before it asks.
  *
  * The batch's `partial_fee` is what the chain withholds up front, not what the sell costs: it is
  * priced on each `evm.call`'s gas limit (twice the SDK's expected gas), and the chain refunds the
@@ -34,7 +34,7 @@ export const TAO_OPEN_EXPECTED_GAS = 300_000n
 
 /**
  * The gas an alpha sell's `open` is expected to use: 442 636 measured on mainnet on 2026-11-18
- * (block 9532407, an SN64 sell), rounded up to the SDK's own figure (1.6.0: `MEASURED_ALPHA_GAS`).
+ * (block 9532407, an SN64 sell), rounded up to the SDK's own figure (1.7.1: `MEASURED_ALPHA_GAS`).
  * Repricing that batch with this gas predicted 0.00799 TAO against the 0.00765 it paid.
  */
 export const ALPHA_OPEN_EXPECTED_GAS = 460_000n

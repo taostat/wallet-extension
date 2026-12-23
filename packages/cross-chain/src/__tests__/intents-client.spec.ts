@@ -5,7 +5,7 @@ import {
   KNOWN_SETTLERS,
   SUBTENSOR_EVM,
   TYPEHASH_16AE,
-  TYPEHASH_9737,
+  TYPEHASH_V2,
 } from "@tao.com/intents-sdk"
 import { mainnet } from "viem/chains"
 import { describe, expect, it, vi } from "vitest"
@@ -133,12 +133,9 @@ describe("createTaoIntents", () => {
 
   it("sends the SDK's own reads, on both chains, to the config's URLs only", async () => {
     const filled = `0x${"00".repeat(31)}01`
-    // The contract each chain runs, as the Quoter names it (`approvalSpender`). Bittensor's is the
-    // 16AE one, not the SDK's built-in default, so the reads below show the lookup is followed.
-    const live: Record<number, string | undefined> = {
-      [SUBTENSOR_EVM]: KNOWN_SETTLERS[TYPEHASH_16AE][SUBTENSOR_EVM]?.[0],
-      [ETHEREUM]: KNOWN_SETTLERS[TYPEHASH_9737][ETHEREUM]?.[0],
-    }
+    // The contract Bittensor runs, as the Quoter names it (`approvalSpender`): the 16AE one, not the
+    // SDK's built-in default, so the reads below show the lookup is followed.
+    const [live] = KNOWN_SETTLERS[TYPEHASH_16AE][SUBTENSOR_EVM] ?? []
     const lookups: string[] = []
     const readContracts: string[] = []
     const rpc = mockJsonRpcFetch(
@@ -156,7 +153,7 @@ describe("createTaoIntents", () => {
             lookups.push(String(originChainId))
             return {
               quote: { validUntil: 4_000_000_000, preview: { outputs: [{ amount: "100000000" }] } },
-              approvalSpender: live[Number(originChainId)],
+              approvalSpender: live,
             }
           },
         },
@@ -164,7 +161,7 @@ describe("createTaoIntents", () => {
     )
     try {
       const intents = createTaoIntents({ config: CONFIG })
-      // One read on the origin chain and one on the destination.
+      // An order whose contracts aren't known (saved by an older version).
       const order = intents.getOrder({
         orderId: `0x${"0d".repeat(32)}`,
         originChainId: SUBTENSOR_EVM,
@@ -175,22 +172,59 @@ describe("createTaoIntents", () => {
       await expect(order.getStatus()).resolves.toMatchObject({ state: "filled" })
 
       const chainReads = rpc.requests.filter((r) => r.method !== "quote")
-      expect(chainReads.map((r) => r.url).sort()).toEqual([BITTENSOR_RPC, ETHEREUM_RPC])
-      // The settler lookup stays on: one Quoter call per chain, answered the first time, and the
-      // order is read on the contracts it named.
-      expect(lookups.sort()).toEqual([String(ETHEREUM), String(SUBTENSOR_EVM)])
+      // On Bittensor one read finds the contract that knows the order, and one reads its state.
+      expect(chainReads.map((r) => r.url).sort()).toEqual([
+        BITTENSOR_RPC,
+        BITTENSOR_RPC,
+        ETHEREUM_RPC,
+      ])
+      // The settler lookup stays on: one Quoter call, for the origin chain. The order is read on the
+      // contract it named, which knows the order, and on Ethereum's contract of the same format.
+      expect(lookups).toEqual([String(SUBTENSOR_EVM)])
       // Through the config's quotes URL (our API), never TAO.com's Quoter, with no cookies and
       // nothing but the JSON content type: no key or token leaves the extension.
       const quotes = rpc.requests.filter((r) => r.method === "quote")
-      expect(quotes.map((r) => r.url)).toEqual([QUOTER_URL, QUOTER_URL])
+      expect(quotes.map((r) => r.url)).toEqual([QUOTER_URL])
       for (const { init } of quotes) {
         expect(init).toMatchObject({ method: "POST", credentials: "omit" })
         expect(init?.headers).toEqual({ "Content-Type": "application/json" })
       }
       expect(readContracts.sort()).toEqual(
-        [live[ETHEREUM], live[SUBTENSOR_EVM]].map((address) => address?.toLowerCase()).sort(),
+        [live, live, KNOWN_SETTLERS[TYPEHASH_16AE][ETHEREUM]?.[0]]
+          .map((address) => address?.toLowerCase())
+          .sort(),
       )
       expect(containsForbidden(rpc.requests)).toEqual([])
+    } finally {
+      rpc.restore()
+    }
+  })
+
+  it("reads an order that names its contracts on those, with two reads and no lookup", async () => {
+    const [originSettler] = KNOWN_SETTLERS[TYPEHASH_V2][SUBTENSOR_EVM] ?? []
+    const [destinationSettler] = KNOWN_SETTLERS[TYPEHASH_V2][ETHEREUM] ?? []
+    const reads: string[] = []
+    const rpc = mockJsonRpcFetch(
+      (_method, params, url) => {
+        reads.push(`${url} ${(params[0] as { to: string }).to.toLowerCase()}`)
+        return `0x${"00".repeat(31)}01`
+      },
+      { urls: [ETHEREUM_RPC, BITTENSOR_RPC] },
+    )
+    try {
+      const order = createTaoIntents({ config: CONFIG }).getOrder({
+        orderId: `0x${"0d".repeat(32)}`,
+        originChainId: SUBTENSOR_EVM,
+        destinationChainId: ETHEREUM,
+        fillDeadline: 4_000_000_000,
+        originSettler,
+        destinationSettler,
+      })
+      await expect(order.getStatus()).resolves.toMatchObject({ state: "filled" })
+      expect(reads.sort()).toEqual([
+        `${BITTENSOR_RPC} ${originSettler?.toLowerCase()}`,
+        `${ETHEREUM_RPC} ${destinationSettler?.toLowerCase()}`,
+      ])
     } finally {
       rpc.restore()
     }
@@ -228,7 +262,7 @@ describe("quote timeout", () => {
       await vi.advanceTimersByTimeAsync(QUOTER_TIMEOUT_MS - 1)
       expect(aborts).toEqual([])
       await vi.advanceTimersByTimeAsync(1)
-      // One lookup per chain the order touches, each given up on at 20 s.
+      // Each lookup is given up on at 20 s.
       expect(aborts.length).toBeGreaterThan(0)
       expect(aborts.every((at) => at === QUOTER_TIMEOUT_MS)).toBe(true)
       await vi.runAllTimersAsync()

@@ -44,6 +44,12 @@ const order = (n: number, fillDeadline = NOW_S + 300): SellOrderRef => ({
   fillDeadline,
 })
 
+/** The contracts an order was opened on and is filled on (TAO.com's V2 ones). */
+const SETTLERS = {
+  originSettler: "0x511451c78B26C23DB3DeaD3922c6EEc831082A9A",
+  destinationSettler: "0x4D91988fedC92bf506d319f1A7b9B4Bc1a11E77D",
+} as const
+
 const base = {
   address: ALICE,
   from: { kind: "tao" } as const,
@@ -87,6 +93,18 @@ describe("building records", () => {
       reported: false,
       symbol: "TAO",
       usdBucket: "100-1k",
+    })
+  })
+
+  it("keeps the contracts the order is on, and writes no key for one it doesn't know", () => {
+    const build = (ref: SellOrderRef) =>
+      openedSellRecord({ ...base, extrinsicHash: hash(1), order: ref }).order
+    expect(build({ ...order(1), ...SETTLERS })).toEqual({ ...order(1), ...SETTLERS })
+    const { originSettler } = SETTLERS
+    // `order.toJSON()` carries both keys, `undefined` when not known.
+    expect(build({ ...order(1), originSettler, destinationSettler: undefined })).toStrictEqual({
+      ...order(1),
+      originSettler,
     })
   })
 
@@ -234,6 +252,15 @@ describe("an unconfirmed send resolved", () => {
     expect(again).toEqual({ list: first.list, resolved: false })
   })
 
+  it("keeps the contracts the order found is on", () => {
+    const found = { ...order(6), ...SETTLERS }
+    const { list } = resolveUnconfirmedSell([unconfirmed], unconfirmed.id, {
+      kind: "opened",
+      order: found,
+    })
+    expect(list[0].order).toEqual(found)
+  })
+
   it("keeps where alpha was left when the swap didn't open", () => {
     const { list } = resolveUnconfirmedSell([unconfirmed], unconfirmed.id, {
       kind: "notOpened",
@@ -357,6 +384,24 @@ describe("storage", () => {
       opened(1, { status: "filled", settledAt: NOW + 5, reported: true }),
     ]
     expect(parseStoredSellRecords(serializeSellRecords(list))).toEqual(list)
+  })
+
+  it("round-trips an order's contracts, and still reads an order saved without them", () => {
+    const list = [opened(2, { order: { ...order(2), ...SETTLERS } }), opened(1)]
+    const read = parseStoredSellRecords(serializeSellRecords(list))
+    expect(read).toEqual(list)
+    expect(read[1].order).toStrictEqual(order(1))
+  })
+
+  it("drops a contract that isn't an address, not the record", () => {
+    const { originSettler } = SETTLERS
+    for (const destinationSettler of ["0x1234", "", 5, null, hash(1)])
+      expect(
+        parseSellRecord({
+          ...opened(1),
+          order: { ...order(1), originSettler, destinationSettler },
+        })?.order,
+      ).toStrictEqual({ ...order(1), originSettler })
   })
 
   it("reads bad JSON, a non-array or garbage as nothing", () => {

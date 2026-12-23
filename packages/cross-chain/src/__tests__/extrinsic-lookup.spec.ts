@@ -1,19 +1,6 @@
 import { Blake2256 } from "@polkadot-api/substrate-bindings"
-import {
-  DEFAULT_CHAINS,
-  intentsAbi,
-  parseSubstrateAddress,
-  SUBTENSOR_EVM,
-} from "@tao.com/intents-sdk"
-import {
-  bytesToHex,
-  encodeAbiParameters,
-  encodeEventTopics,
-  getAbiItem,
-  hexToBytes,
-  keccak256,
-  pad,
-} from "viem"
+import { parseSubstrateAddress } from "@tao.com/intents-sdk"
+import { bytesToHex, hexToBytes, keccak256, pad } from "viem"
 import { describe, expect, it } from "vitest"
 
 import type { SellEvmLog } from "../extrinsic-lookup"
@@ -27,20 +14,24 @@ import {
   openedOrderFromLogs,
   sellExtrinsicOutcome,
 } from "../extrinsic-lookup"
+import {
+  BITTENSOR_9737,
+  BITTENSOR_V2,
+  ETHEREUM_9737,
+  ETHEREUM_V2,
+  FILL_DEADLINE,
+  openLog,
+  ORDER_ID,
+} from "./open-log"
+import { SETTLER } from "./sdk-calls"
 
 type Hex = `0x${string}`
 
 const hash = (n: number): Hex => `0x${n.toString(16).padStart(64, "0")}`
-const SETTLER = DEFAULT_CHAINS[SUBTENSOR_EVM].intents
 const HOTKEY = "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy"
-const ORDER_ID = hash(0xabc)
-const FILL_DEADLINE = 1_793_000_300
 
-/** TAO.com's Intents contracts on Subtensor EVM: the first ones (16AE), and 9737 since 2026-11-12. */
+/** TAO.com's first Intents contract on Subtensor EVM, in use until 2026-11-12. */
 const BITTENSOR_16AE = "0x24834012973b6e70997a23C7aAB01481d46CB8E1"
-const BITTENSOR_9737 = "0x2D3f088b124364C0002748dB5D0A30e82512efea"
-/** The 9737 contract on Ethereum: it never opens a sell's order. */
-const ETHEREUM_9737 = "0x1252456515616DE1cFF3bc0a15CCF3b85Bf9294B"
 
 /**
  * A real order on the 9737 contracts: a coldkey's sell of 0.1 TAO for 20.984131 USDC on
@@ -71,59 +62,29 @@ const REAL_9737_ORIGIN_DATA: Hex = `0x${[
   "0000000000000000000000000000000000000000000000000000000000000000", // subtensorData: empty
 ].join("")}`
 
-type OpenLogOrder = {
-  orderId?: Hex
-  fillDeadline?: number
-  user?: Hex
-  destinationSettler?: Hex
-  originData?: Hex
-}
-
-/** An `Open` log as an Intents contract emits it (the event is the same on every contract). */
-const openLog = (
-  address: string = SETTLER,
-  destinationChainId = 1n,
-  {
-    orderId = ORDER_ID,
-    fillDeadline = FILL_DEADLINE,
-    user = "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045",
-    destinationSettler = hash(1),
-    originData = "0x",
-  }: OpenLogOrder = {},
-): SellEvmLog => {
-  const event = getAbiItem({ abi: intentsAbi, name: "Open" })
-  const topics = encodeEventTopics({
-    abi: intentsAbi,
-    eventName: "Open",
-    args: { orderId },
-  })
-  const data = encodeAbiParameters(
-    [event.inputs[1]],
-    [
-      {
-        user,
-        originChainId: 964n,
-        openDeadline: 0,
-        fillDeadline,
-        orderId,
-        maxSpent: [],
-        minReceived: [],
-        fillInstructions: [{ destinationChainId, destinationSettler, originData }],
-      },
-    ],
-  )
-  return { address: address as Hex, topics: topics as Hex[], data }
-}
-
 /** The real 9737 order's `Open`, emitted by the 9737 Bittensor contract (lower case, as polkadot-js gives it). */
 const real9737OpenLog = () =>
   openLog(BITTENSOR_9737.toLowerCase(), 1n, {
     orderId: REAL_9737_ORDER_ID,
     fillDeadline: REAL_9737_FILL_DEADLINE,
     user: "0x7ce42e2921a72569791b4b0f16696af1b3ef4789",
-    destinationSettler: pad(ETHEREUM_9737.toLowerCase() as Hex),
     originData: REAL_9737_ORIGIN_DATA,
   })
+
+/**
+ * A V2 order's `Open`, with V2's `originData`: 9737's plus `deliveryBeneficiary` and `deliveryEid`,
+ * after `refundTo`. Made up from the real 9737 order: there is no V2 order on chain to record yet.
+ */
+const v2OpenLog = () => {
+  const words = REAL_9737_ORIGIN_DATA.slice(2).match(/.{64}/g)!
+  words[10] = pad(ETHEREUM_V2.toLowerCase() as Hex).slice(2)
+  words[11] = hash(0x1e0).slice(2) // subtensorData's offset, two words further
+  words.splice(14, 0, hash(0).slice(2), hash(0).slice(2))
+  return openLog(BITTENSOR_V2.toLowerCase(), 1n, {
+    destinationSettler: pad(ETHEREUM_V2.toLowerCase() as Hex),
+    originData: `0x${words.join("")}`,
+  })
+}
 
 /** A `Binary` as sapi decodes it. */
 const binary = (hex: string) => ({ asHex: () => hex })
@@ -260,28 +221,48 @@ describe("openedOrderFromLogs", () => {
       originChainId: 964,
       destinationChainId: 1,
       fillDeadline: FILL_DEADLINE,
+      originSettler: BITTENSOR_9737,
+      destinationSettler: ETHEREUM_9737,
     })
   })
 
-  it("knows every Bittensor Intents contract of the SDK, the old one and the new", () => {
+  it("knows every Bittensor Intents contract of the SDK, and none on Ethereum", () => {
     expect(SETTLER).toBe(BITTENSOR_9737)
-    expect(BITTENSOR_INTENTS_CONTRACTS).toEqual(
-      expect.arrayContaining([BITTENSOR_16AE, BITTENSOR_9737]),
+    expect([...BITTENSOR_INTENTS_CONTRACTS].sort()).toEqual(
+      [BITTENSOR_16AE, BITTENSOR_9737, BITTENSOR_V2].sort(),
     )
-    expect(BITTENSOR_INTENTS_CONTRACTS).not.toContain(ETHEREUM_9737)
   })
 
   it.each([
     ["the 9737 contract", BITTENSOR_9737],
     ["the 16AE contract (sells sent before 2026-11-12)", BITTENSOR_16AE],
     ["the 9737 contract, in lower case", BITTENSOR_9737.toLowerCase()],
+    ["the V2 contract", BITTENSOR_V2],
   ])("reads an Open log from %s", (_name, address) => {
-    expect(openedOrderFromLogs([openLog(address)])).toEqual({
+    expect(openedOrderFromLogs([openLog(address)])).toMatchObject({
+      orderId: ORDER_ID,
+      originSettler: address,
+    })
+  })
+
+  it("reads a V2 order, whose originData has two more fields", () => {
+    expect(openedOrderFromLogs([v2OpenLog()])).toEqual({
       orderId: ORDER_ID,
       originChainId: 964,
       destinationChainId: 1,
       fillDeadline: FILL_DEADLINE,
+      originSettler: BITTENSOR_V2.toLowerCase(),
+      destinationSettler: ETHEREUM_V2,
     })
+  })
+
+  it.each([
+    ["zero", hash(0)],
+    ["not an address", `0x${"ab".repeat(32)}` as Hex],
+  ])("leaves out a destination contract that is %s", (_name, destinationSettler) => {
+    const order = openedOrderFromLogs([openLog(BITTENSOR_9737, 1n, { destinationSettler })])
+    expect(order).toMatchObject({ orderId: ORDER_ID, originSettler: BITTENSOR_9737 })
+    expect(order).not.toHaveProperty("destinationSettler")
   })
 
   it("reads a real 9737 order, whose originData ends with refundTo", () => {
@@ -291,6 +272,8 @@ describe("openedOrderFromLogs", () => {
       originChainId: 964,
       destinationChainId: 1,
       fillDeadline: REAL_9737_FILL_DEADLINE,
+      originSettler: BITTENSOR_9737.toLowerCase(),
+      destinationSettler: ETHEREUM_9737,
     })
   })
 
@@ -341,6 +324,8 @@ describe("sellExtrinsicOutcome", () => {
         originChainId: 964,
         destinationChainId: 1,
         fillDeadline: REAL_9737_FILL_DEADLINE,
+        originSettler: BITTENSOR_9737.toLowerCase(),
+        destinationSettler: ETHEREUM_9737,
       },
     })
   })

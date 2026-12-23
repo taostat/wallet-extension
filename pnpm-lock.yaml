@@ -1153,8 +1153,8 @@ importers:
         specifier: 0.14.0
         version: 0.14.0
       '@tao.com/intents-sdk':
-        specifier: 1.6.0
-        version: 1.6.0(viem@2.37.6(bufferutil@4.0.8)(typescript@5.8.3)(utf-8-validate@6.0.4)(zod@3.25.76))
+        specifier: 1.7.1
+        version: 1.7.1(viem@2.37.6(bufferutil@4.0.8)(typescript@5.8.3)(utf-8-validate@6.0.4)(zod@3.25.76))
       viem:
         specifier: ^2.27.3
         version: 2.37.6(bufferutil@4.0.8)(typescript@5.8.3)(utf-8-validate@6.0.4)(zod@3.25.76)
@@ -4802,8 +4802,8 @@ packages:
   '@tanstack/virtual-core@3.10.9':
     resolution: {integrity: sha512-kBknKOKzmeR7lN+vSadaKWXaLS0SZZG+oqpQ/k80Q6g9REn6zRHS/ZYdrIzHnpHgy/eWs00SujveUN/GJT2qTw==}
 
-  '@tao.com/intents-sdk@1.6.0':
-    resolution: {integrity: sha512-OfZ1L0qn8uMof/Mzdfw/857ODexnMalZ5dgusNjehc3mcF1KQe5qNoIZUJFawbEKKCLrp/+pUWSn8leYkIxczg==}
+  '@tao.com/intents-sdk@1.7.1':
+    resolution: {integrity: sha512-NZeAG948ei33Bzt3Lc94Ud68sbhpdXcq0E5UOt/KqoM8OuNtA1k+MB2enCB9M53Cf87O/8TIvUutKkma8y7WhQ==}
     peerDependencies:
       viem: ^2.21.0
 
@@ -16337,7 +16337,7 @@ snapshots:
 
   '@tanstack/virtual-core@3.10.9': {}
 
-  '@tao.com/intents-sdk@1.6.0(viem@2.37.6(bufferutil@4.0.8)(typescript@5.8.3)(utf-8-validate@6.0.4)(zod@3.25.76))':
+  '@tao.com/intents-sdk@1.7.1(viem@2.37.6(bufferutil@4.0.8)(typescript@5.8.3)(utf-8-validate@6.0.4)(zod@3.25.76))':
     dependencies:
       viem: 2.37.6(bufferutil@4.0.8)(typescript@5.8.3)(utf-8-validate@6.0.4)(zod@3.25.76)
 

@@ -6,7 +6,7 @@ import {
   parseSubstrateAddress,
   SUBTENSOR_EVM,
 } from "@tao.com/intents-sdk"
-import { bytesToHex, hexToBytes, parseEventLogs } from "viem"
+import { bytesToHex, getAddress, hexToBytes, parseEventLogs, sliceHex, zeroHash } from "viem"
 
 import type { SellOrderRef, SellRecordInput, UnconfirmedSellOutcome } from "./sell-records"
 import { BITTENSOR_CHAIN_ID } from "./sell"
@@ -190,18 +190,27 @@ export function extrinsicEventsFromRecords(
 
 /**
  * Every Intents contract on Subtensor EVM the SDK knows, of every order format (`KNOWN_SETTLERS`).
- * The SDK (1.6.0) opens a sell's order on the one its quote was priced for, which it takes from the
- * Quoter (`settlerLookup`) only when it is in this list: TAO.com's 9737 contract since 2026-11-12,
- * the 16AE one for a sell sent before then.
+ * The SDK (1.7.1) opens a sell's order on the one its quote was priced for, which the Quoter names,
+ * and refuses a quote for one that isn't in this list. TAO.com has three: the 16AE contract (sells
+ * sent before 2026-11-12), the 9737 one (since then), and the V2 one it will move to (deployed, but
+ * with no order to check against as of 2026-12-23).
  */
 export const BITTENSOR_INTENTS_CONTRACTS: readonly string[] = Object.values(KNOWN_SETTLERS).flatMap(
   (byChain) => byChain[SUBTENSOR_EVM] ?? [],
 )
 
+/** The address in a fill instruction's bytes32 `destinationSettler`; `undefined` when it holds none. */
+const settlerAddress = (settler: Hex | undefined): Hex | undefined =>
+  settler !== undefined && settler !== zeroHash && /^0x0{24}/.test(settler)
+    ? getAddress(sliceHex(settler, 12))
+    : undefined
+
 /**
  * The order an `Open` log of an Intents contract on Subtensor EVM (any of `settlers`) announces, as
- * the SDK reads it from a transaction's receipt; `null` when there is none. The `Open` event is the
- * same on every contract; a 9737 order's longer `originData` (it ends with `refundTo`) isn't read.
+ * the SDK reads it from a transaction's receipt, with the contracts it is opened and filled on;
+ * `null` when there is none. The `Open` event is the same on every contract. What differs is
+ * `originData`, which isn't read: a 9737 order's ends with `refundTo`, a V2 one's with two more
+ * fields after it.
  */
 export function openedOrderFromLogs(
   logs: readonly SellEvmLog[],
@@ -215,13 +224,16 @@ export function openedOrderFromLogs(
   const known = new Set(settlers.map((settler) => settler.toLowerCase()))
   const open = events.find((event) => known.has(event.address.toLowerCase()))
   const resolved = open?.args.resolvedOrder
-  const destinationChainId = resolved?.fillInstructions[0]?.destinationChainId
-  if (!open || !resolved || destinationChainId === undefined) return null
+  const fill = resolved?.fillInstructions[0]
+  if (!open || !resolved || !fill) return null
+  const destinationSettler = settlerAddress(fill.destinationSettler)
   return {
     orderId: open.args.orderId,
     originChainId: BITTENSOR_CHAIN_ID,
-    destinationChainId: Number(destinationChainId),
+    destinationChainId: Number(fill.destinationChainId),
     fillDeadline: Number(resolved.fillDeadline),
+    originSettler: open.address,
+    ...(destinationSettler && { destinationSettler }),
   }
 }
 
