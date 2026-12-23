@@ -8,6 +8,9 @@ packages:
 # don't install NPM dependencies which were published less than 3 days ago
 # provides some buffer time for the package maintainer / wider community to detect and publicise malicious package versions
 minimumReleaseAge: 4320
+# TAO.com's Intents SDK for the V2 contracts, published 2026-12-23; safe to drop from 2026-12-27
+minimumReleaseAgeExclude:
+  - "@tao.com/intents-sdk@1.7.1"
 
 # Since we migrated from `yarn` to `pnpm`, a lot of our code uses so-called
 # phantom dependencies (https://rushjs.io/pages/advanced/phantom_deps).

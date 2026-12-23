@@ -61,6 +61,8 @@ const OrderTracker: FC<{
   const originChainId = order?.originChainId
   const destinationChainId = order?.destinationChainId
   const fillDeadline = order?.fillDeadline
+  const originSettler = order?.originSettler
+  const destinationSettler = order?.destinationSettler
 
   // A subscription to the chains, outside React: started for an unfinished order, stopped when it
   // settles (the SDK stops by itself), when the order changes, and on unmount.
@@ -78,6 +80,8 @@ const OrderTracker: FC<{
       originChainId,
       destinationChainId,
       fillDeadline,
+      originSettler,
+      destinationSettler,
     })
     return watched.watch(
       (status) => {
@@ -94,13 +98,21 @@ const OrderTracker: FC<{
       },
       {
         ...orderWatchOptions(config),
-        // A failed check writes nothing: the record keeps its state. SDK 1.6.0 reads an order on the
-        // contract each chain runs now, so one opened before TAO.com's move to new contracts
-        // (2026-11-12) gets ORDER_NOT_FOUND on every check and stays as it is.
+        // A failed check writes nothing: the record keeps its state.
         onError: (error) => log.debug("[cross-chain] Order status check failed", { error }),
       },
     )
-  }, [config, destinationChainId, fillDeadline, id, onSettled, orderId, originChainId])
+  }, [
+    config,
+    destinationChainId,
+    destinationSettler,
+    fillDeadline,
+    id,
+    onSettled,
+    orderId,
+    originChainId,
+    originSettler,
+  ])
 
   return null
 }

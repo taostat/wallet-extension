@@ -51,6 +51,12 @@ export type SellOrderRef = {
   originChainId: number
   destinationChainId: number
   fillDeadline: number
+  /**
+   * The Intents contracts it was opened on and is filled on, when known: TAO.com moves to new ones,
+   * and an order stays on its own. Without them the SDK finds the contract that knows the order.
+   */
+  originSettler?: Hex
+  destinationSettler?: Hex
 }
 
 /**
@@ -117,6 +123,9 @@ const MAX_SYMBOL_LENGTH = 32
 const MAX_TEXT_LENGTH = 128
 
 const isHash = (value: unknown): value is Hex => typeof value === "string" && HASH.test(value)
+
+const isEvmAddress = (value: unknown): value is Hex =>
+  typeof value === "string" && EVM_ADDRESS.test(value)
 
 const ORDER_STATES: ReadonlySet<string> = new Set<OrderState>([
   "open",
@@ -198,18 +207,37 @@ const baseRecord = ({
   ...(usdBucket !== undefined && { usdBucket }),
 })
 
+/** What a record keeps of an order. A contract that is missing or isn't an address is left out. */
+const toOrderRef = ({
+  orderId,
+  originChainId,
+  destinationChainId,
+  fillDeadline,
+  originSettler,
+  destinationSettler,
+}: Omit<SellOrderRef, "originSettler" | "destinationSettler"> & {
+  originSettler?: unknown
+  destinationSettler?: unknown
+}): SellOrderRef => ({
+  orderId,
+  originChainId,
+  destinationChainId,
+  fillDeadline,
+  ...(isEvmAddress(originSettler) && { originSettler }),
+  ...(isEvmAddress(destinationSettler) && { destinationSettler }),
+})
+
 /** A sell whose order just opened (`execute` returned it). */
 export function openedSellRecord(
   params: BuildSellRecordParams & { extrinsicHash: Hex; order: SellOrderRef },
 ): CrossChainSellRecord {
   const { extrinsicHash, order } = params
-  const { orderId, originChainId, destinationChainId, fillDeadline } = order
   return {
     ...baseRecord(params),
     id: sellRecordId(extrinsicHash),
     extrinsicHash,
     status: "open",
-    order: { orderId, originChainId, destinationChainId, fillDeadline },
+    order: toOrderRef(order),
   }
 }
 
@@ -526,14 +554,8 @@ export function resolveUnconfirmedSell(
     if (record.status !== "unconfirmed") return record
     resolved = true
     switch (outcome.kind) {
-      case "opened": {
-        const { orderId, originChainId, destinationChainId, fillDeadline } = outcome.order
-        return {
-          ...record,
-          status: "open",
-          order: { orderId, originChainId, destinationChainId, fillDeadline },
-        }
-      }
+      case "opened":
+        return { ...record, status: "open", order: toOrderRef(outcome.order) }
       case "notOpened":
         return {
           ...record,
@@ -651,6 +673,7 @@ function parseInput(value: unknown): SellRecordInput | null {
 function parseOrder(value: unknown): SellOrderRef | null {
   if (!isObject(value)) return null
   const { orderId, originChainId, destinationChainId, fillDeadline } = value
+  const { originSettler, destinationSettler } = value
   if (
     !isHash(orderId) ||
     !Number.isInteger(originChainId) ||
@@ -658,12 +681,14 @@ function parseOrder(value: unknown): SellOrderRef | null {
     !isFiniteNumber(fillDeadline)
   )
     return null
-  return {
+  return toOrderRef({
     orderId,
     originChainId: originChainId as number,
     destinationChainId: destinationChainId as number,
     fillDeadline,
-  }
+    originSettler,
+    destinationSettler,
+  })
 }
 
 /** A recovery's result: an optional hash, amount and (for a refund) address. Bad parts dropped. */
@@ -671,7 +696,7 @@ function parseMove(value: unknown): { to?: string; hash?: Hex; amount?: string }
   if (!isObject(value)) return null
   const { to, hash, amount } = value
   return {
-    ...(typeof to === "string" && EVM_ADDRESS.test(to) && { to }),
+    ...(isEvmAddress(to) && { to }),
     ...(isHash(hash) && { hash }),
     ...(isAmount(amount) && { amount }),
   }
@@ -707,8 +732,7 @@ export function parseSellRecord(value: unknown): CrossChainSellRecord | null {
     !isText(address) ||
     (to !== "USDC" && to !== "ETH") ||
     !isAmount(amountIn) ||
-    typeof recipient !== "string" ||
-    !EVM_ADDRESS.test(recipient) ||
+    !isEvmAddress(recipient) ||
     !isFiniteNumber(createdAt) ||
     order === null ||
     strandedAlpha === null ||

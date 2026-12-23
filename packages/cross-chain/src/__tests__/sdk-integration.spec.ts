@@ -6,13 +6,23 @@ import type {
 } from "@tao.com/intents-sdk"
 import {
   DEFAULT_CHAINS,
+  ETHEREUM,
   EvmCallFailedError,
   InsufficientBalanceError,
+  intentsAbiV2,
   SubstrateError,
   SUBTENSOR_EVM,
+  TYPEHASH_V2,
   UserRejectedError,
 } from "@tao.com/intents-sdk"
-import { encodeAbiParameters, numberToHex } from "viem"
+import {
+  decodeFunctionData,
+  encodeAbiParameters,
+  numberToHex,
+  pad,
+  size,
+  toFunctionSelector,
+} from "viem"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type {
@@ -22,18 +32,21 @@ import type {
 } from "../substrate-signer"
 import type { TestSapi } from "./chain"
 import { defaultCrossChainConfig } from "../config"
+import { estimateSellBatchFee } from "../fee-probe"
 import { createTaoIntents } from "../intents-client"
 import { buildSapiBatchPayload, createSapiSubstrateSigner } from "../substrate-signer"
 import { createPolkadotJs, createTestSapi } from "./chain"
+import { BITTENSOR_V2, ETHEREUM_V2, openLog, ORDER_ID } from "./open-log"
 import { mockJsonRpcFetch } from "./rpc-mock"
 import { ALICE, GAS_PRICE, MIRROR, SOURCE } from "./sdk-calls"
 
 /**
- * The real SDK driving our signer: `recoverRefund` (a batch of `balances.transferKeepAlive`,
- * `evm.call` and `evm.withdraw`, built by the SDK from its own chain reads), with the EVM reads
- * answered at the config's RPC URLs (the keyless Blockmachine defaults) and the batch encoded by
- * the real sapi. Shows that the calls the SDK actually builds map and encode like polkadot-js's,
- * and that the SDK reads our results and errors the way the contract says.
+ * The real SDK driving our signer: `recoverRefund` and a TAO sell's `open` (each a batch of
+ * `balances.transferKeepAlive`, `evm.call` and `evm.withdraw`, built by the SDK from its own chain
+ * reads), with the EVM reads answered at the config's RPC URLs (the keyless Blockmachine defaults)
+ * and the batch encoded by the real sapi. Shows that the calls the SDK actually builds map and
+ * encode like polkadot-js's, and that the SDK reads our results and errors the way the contract
+ * says.
  */
 
 const CONFIG = defaultCrossChainConfig("https://taostats.io/api/wallet-extension")
@@ -230,5 +243,136 @@ describe("the SDK's recoverRefund through our signer", () => {
     })
     await expect(recover()).rejects.toBeInstanceOf(UserRejectedError)
     expect(progress).toEqual(["awaiting-signature"])
+  })
+})
+
+/**
+ * A TAO sell the Quoter priced for the V2 contract, which TAO.com hasn't moved to yet (2026-12-23):
+ * the contract's answers here are made up from its ABI.
+ */
+describe("a TAO sell quoted for the V2 contract", () => {
+  const { uniswap } = DEFAULT_CHAINS[SUBTENSOR_EVM]
+  const USDC_OUT = 20_000_000n // 20 USDC
+
+  const answerSellReads = (method: string, params: unknown[]) => {
+    if (method !== "eth_call") return answerEvmReads(method, params)
+    const { to, data } = params[0] as { to: string; data: string }
+    if (to.toLowerCase() === uniswap?.quoterV2.toLowerCase())
+      return encodeAbiParameters(
+        [{ type: "uint256" }, { type: "uint160" }, { type: "uint32" }, { type: "uint256" }],
+        [USDC_OUT, 0n, 0, 0n],
+      )
+    if (to.toLowerCase() !== BITTENSOR_V2.toLowerCase()) return answerEvmReads(method, params)
+    switch (data.slice(0, 10)) {
+      case toFunctionSelector("ONCHAIN_ORDER_DATA_TYPEHASH()"):
+        return TYPEHASH_V2
+      case toFunctionSelector("protocolFeeBps()"):
+        return numberToHex(30, { size: 32 })
+      case toFunctionSelector("open((uint32,bytes32,bytes))"):
+        return "0x" // the simulation goes through
+    }
+    return undefined
+  }
+
+  const quoteSell = async () => {
+    const rpc = mockJsonRpcFetch(answerSellReads, {
+      urls: [ETHEREUM_RPC, BITTENSOR_RPC],
+      quoter: {
+        url: CONFIG.quoterUrl,
+        answer: () => ({
+          quote: {
+            validUntil: 4_000_000_000,
+            preview: { inputs: [], outputs: [{ amount: "19900000" }] },
+          },
+          approvalSpender: BITTENSOR_V2,
+          route: { poolFeeTier: 3000, amountOut: USDC_OUT.toString() },
+        }),
+      },
+    })
+    restore = rpc.restore
+    const intents = createTaoIntents({ config: CONFIG })
+    const quote = await intents.getQuote({
+      originChainId: SUBTENSOR_EVM,
+      destinationChainId: ETHEREUM,
+      inputToken: "TAO",
+      outputToken: "USDC",
+      amount: "0.1",
+      substrateAccount: ALICE,
+      recipient: TO,
+    })
+    return { intents, quote }
+  }
+
+  it("opens on the V2 contract, and names both contracts of the order", async () => {
+    const { intents, quote } = await quoteSell()
+    const sapi = createTestSapi()
+    const log = openLog(BITTENSOR_V2.toLowerCase(), 1n, {
+      destinationSettler: pad(ETHEREUM_V2.toLowerCase() as `0x${string}`),
+    })
+    const signed: string[] = []
+    let calls: SubstrateCall[] = []
+    const signer = createSapiSubstrateSigner<Payload>({
+      address: ALICE,
+      buildBatchPayload: (sapiCalls) => buildSapiBatchPayload(sapi, ALICE, sapiCalls),
+      sign: async ({ payload }) => {
+        signed.push(payload.method)
+        return { signature: SIGNATURE, extrinsicHash: EXTRINSIC_HASH }
+      },
+      submitAndWatch: async () => ({
+        blockHash: BLOCK_HASH,
+        events: [{ section: "evm", method: "Log", data: [log] }, executed, success],
+        ok: true,
+      }),
+    })
+    const { order } = await intents.open({
+      quote,
+      substrate: {
+        ...signer,
+        signAndSendBatch: (sdkCalls, options) => {
+          calls = sdkCalls
+          return signer.signAndSendBatch(sdkCalls, options)
+        },
+      },
+    })
+
+    expect(order.toJSON()).toMatchObject({
+      orderId: ORDER_ID,
+      originSettler: BITTENSOR_V2,
+      destinationSettler: ETHEREUM_V2,
+    })
+    expect(calls.map((c) => `${c.section}.${c.method}`)).toEqual([
+      "balances.transferKeepAlive",
+      "evm.call",
+      "evm.withdraw",
+    ])
+    const [, target, input] = calls[1].args as [string, string, `0x${string}`]
+    expect(target).toBe(BITTENSOR_V2)
+    const { args } = decodeFunctionData({ abi: intentsAbiV2, data: input })
+    const [{ orderDataType, orderData }] = args as readonly [
+      { orderDataType: string; orderData: `0x${string}` },
+    ]
+    expect(orderDataType).toBe(TYPEHASH_V2)
+    // 16 fields behind the tuple's offset, and an empty `subtensorData`'s length.
+    expect(size(orderData)).toBe(18 * 32)
+    expect(signed).toEqual([createPolkadotJs().batchHex(calls)])
+  })
+
+  it("is priced by the fee probe, which never gets to sign", async () => {
+    const { intents, quote } = await quoteSell()
+    const sapi = createTestSapi()
+    const getExtrinsicPayload = vi.fn<TestSapi["getExtrinsicPayload"]>((...args) =>
+      sapi.getExtrinsicPayload(...args),
+    )
+    const fee = await estimateSellBatchFee<Payload>({
+      intents,
+      quote,
+      address: ALICE,
+      sapi: { getExtrinsicPayload, getFeeEstimate: async () => 1_000_000n },
+      swapSlippageBps: 100,
+      partnerId: undefined,
+    })
+    // The fee, plus 300 000 gas at 10 gwei.
+    expect(fee).toBe(1_000_000n + 3_000_000n)
+    expect(getExtrinsicPayload).toHaveBeenCalledTimes(1)
   })
 })
